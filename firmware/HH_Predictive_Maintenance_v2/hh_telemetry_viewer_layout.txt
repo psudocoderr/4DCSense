@@ -34,7 +34,7 @@ Settings:
 	transmit repeatedly = false
 	transmit repitition interval milliseconds = 1000
 	transmit saved packet count = 0
-	field count = 15
+	field count = 12
 
 		dataset location = 0
 		binary processor = uint8
@@ -86,29 +86,13 @@ Settings:
 
 		dataset location = 6
 		binary processor = uint8
-		name = LDR
-		color = 0xFFFF00
-		unit = %
-		conversion factor a = 1.0
-		conversion factor b = 1.0
-
-		dataset location = 7
-		binary processor = uint8
-		name = Current
-		color = 0xFF4040
-		unit = A
-		conversion factor a = 1.0
-		conversion factor b = 1.0
-
-		dataset location = 8
-		binary processor = uint8
 		name = Heading
 		color = 0x80FF80
 		unit = deg
 		conversion factor a = 1.0
 		conversion factor b = 1.0
 
-		dataset location = 9
+		dataset location = 7
 		binary processor = uint8
 		name = Temp
 		color = 0xFFA0A0
@@ -116,7 +100,7 @@ Settings:
 		conversion factor a = 1.0
 		conversion factor b = 1.0
 
-		dataset location = 10
+		dataset location = 8
 		binary processor = uint8
 		name = MagX
 		color = 0xC080FF
@@ -124,7 +108,7 @@ Settings:
 		conversion factor a = 10.0
 		conversion factor b = 1.0
 
-		dataset location = 11
+		dataset location = 9
 		binary processor = uint8
 		name = MagY
 		color = 0x80C0FF
@@ -132,7 +116,7 @@ Settings:
 		conversion factor a = 10.0
 		conversion factor b = 1.0
 
-		dataset location = 12
+		dataset location = 10
 		binary processor = uint8
 		name = MagZ
 		color = 0xFFC080
@@ -140,19 +124,11 @@ Settings:
 		conversion factor a = 10.0
 		conversion factor b = 1.0
 
-		dataset location = 13
+		dataset location = 11
 		binary processor = uint8
 		name = SensorOK
 		color = 0xFFFFFF
 		unit = bits
-		conversion factor a = 1.0
-		conversion factor b = 1.0
-
-		dataset location = 14
-		binary processor = uint8
-		name = MachineOn
-		color = 0x40FF40
-		unit = on
 		conversion factor a = 1.0
 		conversion factor b = 1.0
 

@@ -10,7 +10,6 @@
 #include <lvgl.h>
 
 // PCB Cupid GLYPH C6: pin mapping: 
-constexpr uint8_t PIN_LDR       = 9;   // LDR PIN
 constexpr uint8_t PIN_DS18B20   = 14;   // OneWireFOR TEMPERATURE
 constexpr uint8_t PIN_I2C_SDA   = 4;   //I2C
 constexpr uint8_t PIN_I2C_SCL   = 5;
@@ -31,7 +30,6 @@ constexpr uint32_t OLED_REFRESH_MS   = 10000; // 10-second refresh
 constexpr uint32_t OLED_PAGE_MS      = 10000; // rotate page every 10 SEC
 
 // Sensor sampling intervals
-constexpr uint32_t LDR_SAMPLE_MS       = 500;
 constexpr uint32_t MPU_SAMPLE_MS       = 100;
 constexpr uint32_t DS18B20_CYCLE_MS    = 1000;
 constexpr uint32_t DS18B20_CONVERT_MS  = 750;   // 12-bit conversion time
@@ -45,13 +43,11 @@ constexpr float QMC6309_FILTER_ALPHA    = 0.2f;   // 20% weight on each new samp
 
 // Alarm thresholds - calibrate these on the actual machine
 constexpr float TEMP_WARNING_C              = 60.0f;
-constexpr int   LDR_LOW_PERCENT             = 30;
 constexpr float MPU_ACCEL_DEVIATION_MPS2    = 3.0f;
 
 // Alarm enable/disable controls
 constexpr bool ENABLE_TEMP_ALARM       = true;
 constexpr bool ENABLE_MPU_ALARM        = true;
-constexpr bool ENABLE_LOW_LIGHT_ALARM  = false; // buzzer on low light?
 constexpr bool BUZZER_ACTIVE_HIGH      = true;  // set false for active-low module
 
 // Buzzer pattern
@@ -66,9 +62,6 @@ constexpr uint8_t RGB_PWM_RESOLUTION  = 8; // duty 0..255
 constexpr uint8_t OLED_ADDRS[] = {0x3C, 0x3D};    // probed in order
 constexpr uint8_t MPU_ADDRS[]  = {0x68, 0x69};    // AD0 low / high
 constexpr uint8_t MAX_CONSECUTIVE_FAILS = 3;      // failed reads before a sensor is disabled
-constexpr bool LDR_USE_PULLDOWN = true;           // empty socket reads 0 instead of noise.
-                                                  // Internal ~45k pull-down loads the LDR divider:
-                                                  // set false if it skews your readings.
  
 // In CSV mode every text line (boot log, faults, report) is discarded so
 // the serial stream holds nothing but numeric rows.
@@ -92,9 +85,6 @@ bool qmc6309OK = false;
 uint8_t oledAddr = 0, mpuAddr = 0;
 uint8_t oledFails = 0, mpuFails = 0, ds18b20Fails = 0, qmc6309Fails = 0;
 
-int ldrRaw = 0;
-int ldrPercent = 0;
-
 float headingDeg = 0;          // raw, unfiltered
 float smoothedHeading = 0;
 const char *headingDir = "--";
@@ -113,12 +103,10 @@ float accelerationMagnitude = 0;
 float accelerationDeviation = 0;
 
 bool alarmTemperature = false;
-bool alarmLowLight = false;
 bool alarmMPU = false;
 bool anyWarning = false;
 bool criticalAlarm = false;
 
-uint32_t lastLDRMs = 0;
 uint32_t lastMPUMs = 0;
 uint32_t lastQMC6309Ms = 0;
 uint32_t lastOLEDRefreshMs = 0;
@@ -184,15 +172,12 @@ void updateAlarmOutputs() {
                      temperatureValid &&
                      (temperatureC >= TEMP_WARNING_C);
 
-  alarmLowLight = ENABLE_LOW_LIGHT_ALARM &&
-                  (ldrPercent <= LDR_LOW_PERCENT);
-
   alarmMPU = ENABLE_MPU_ALARM &&
              mpuOK &&
              (accelerationDeviation >= MPU_ACCEL_DEVIATION_MPS2);
 
   criticalAlarm = alarmTemperature || alarmMPU;
-  anyWarning = criticalAlarm || alarmLowLight;
+  anyWarning = criticalAlarm;
 
   // RGB priority: RED = critical, AMBER = warning, GREEN = normal.
   if (criticalAlarm) {
@@ -205,7 +190,7 @@ void updateAlarmOutputs() {
 }
 
 void serviceBuzzer(uint32_t now) {
-  const bool buzzerRequired = criticalAlarm || alarmLowLight;
+  const bool buzzerRequired = criticalAlarm;
 
   if (!buzzerRequired) {
     if (buzzerOn) setBuzzer(false);
@@ -288,15 +273,6 @@ void serviceQMC6309(uint32_t now) {
     if (smoothedHeading >= 360.0f) smoothedHeading -= 360.0f;
   }
   headingDir = qmc6309.headingToDirection(smoothedHeading);
-}
-
-void serviceLDR(uint32_t now) {
-  if (now - lastLDRMs < LDR_SAMPLE_MS) return;
-  lastLDRMs = now;
-
-  ldrRaw = analogRead(PIN_LDR);
-  ldrPercent = (int)lroundf((ldrRaw / 4095.0f) * 100.0f);
-  ldrPercent = constrain(ldrPercent, 0, 100);
 }
 
 void serviceDS18B20(uint32_t now) {
@@ -387,12 +363,6 @@ void drawPage0() {
     display.println(F("No sensor"));
   }
 
-  display.print(F("LDR: "));
-  display.print(ldrPercent);
-  display.print(F("% ("));
-  display.print(ldrRaw);
-  display.println(F(")"));
-
   display.print(F("Heading: "));
   if (headingValid) {
     display.print(smoothedHeading, 0);
@@ -434,9 +404,6 @@ void drawPage2() {
   display.print(F("Temperature: "));
   display.println(alarmTemperature ? F("ALERT") : F("OK"));
 
-  display.print(F("Low light: "));
-  display.println(ldrPercent <= LDR_LOW_PERCENT ? F("YES") : F("NO"));
-
   display.print(F("MPU vibration: "));
   display.println(alarmMPU ? F("ALERT") : F("OK"));
 
@@ -477,26 +444,23 @@ void refreshOLED(uint32_t now, bool force = false) {
 
   // SERIAL TELEMETRY
 // One row per CSV_INTERVAL_MS. Columns (Telemetry Viewer "location"):
-// 0 ax  1 ay  2 az [m/s2] | 3 gx  4 gy  5 gz [rad/s] | 6 LDR [%] |
-// 7 unused (was current, always 0) | 8 heading [deg] | 9 temperature [C] |
-// 10 magX  11 magY  12 magZ [raw counts, no offsets applied] |
-// 13 SensorOK bitmask: 1 MPU, 4 QMC6309, 8 DS18B20 (13 = all valid; a 0 value
-//    with its bit clear means "not found/invalid", not a real zero) | 14 unused (was MachineOn, always 0)
-// Missing/invalid sensors print 0 so every row keeps 10 numeric columns.
+// 0 ax  1 ay  2 az [m/s2] | 3 gx  4 gy  5 gz [rad/s] |
+// 6 heading [deg] | 7 temperature [C] |
+// 8 magX  9 magY  10 magZ [raw counts, no offsets applied] |
+// 11 SensorOK bitmask: 1 MPU, 4 QMC6309, 8 DS18B20 (13 = all valid; a 0 value
+//    with its bit clear means "not found/invalid", not a real zero)
+// Missing/invalid sensors print 0 so every row keeps 12 numeric columns.
 void printCSV(uint32_t now) {
   if (now - lastSerialMs < CSV_INTERVAL_MS) return;
   lastSerialMs = now;
 
-  Serial.printf("%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.2f,%.1f,%.2f,%d,%d,%d,%d,%d\n",
+  Serial.printf("%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.1f,%.2f,%d,%d,%d,%d\n",
                 mpuOK ? ax : 0.0f, mpuOK ? ay : 0.0f, mpuOK ? az : 0.0f,
                 mpuOK ? gx : 0.0f, mpuOK ? gy : 0.0f, mpuOK ? gz : 0.0f,
-                ldrPercent,
-                0.0f,  // was currentA: ACS712 removed, column kept so the viewer layout still matches
                 headingValid ? smoothedHeading : 0.0f,
                 temperatureValid ? temperatureC : 0.0f,
                 headingValid ? magX : 0, headingValid ? magY : 0, headingValid ? magZ : 0,
-                mpuOK | headingValid << 2 | temperatureValid << 3,
-                0);  // was MachineOn (needs ACS712)
+                mpuOK | headingValid << 2 | temperatureValid << 3);
 }
 
 void printSerialStatus(uint32_t now) {
@@ -509,11 +473,6 @@ void printSerialStatus(uint32_t now) {
   Log.print(F("Temperature_C: "));
   if (temperatureValid) Log.println(temperatureC, 2);
   else Log.println(F("INVALID"));
-
-  Log.print(F("LDR_raw: "));
-  Log.print(ldrRaw);
-  Log.print(F(" | LDR_percent: "));
-  Log.println(ldrPercent);
 
   Log.print(F("Heading_deg: "));
   if (headingValid) {
@@ -544,8 +503,8 @@ void printSerialStatus(uint32_t now) {
     Log.println(F("MPU6050: NOT FOUND"));
   }
 
-  Log.printf("Alarm flags [TEMP,LDR,MPU]: %d,%d,%d\n",
-                alarmTemperature, alarmLowLight, alarmMPU);
+  Log.printf("Alarm flags [TEMP,MPU]: %d,%d\n",
+                alarmTemperature, alarmMPU);
 
   Log.println(F("====================================="));
 }
@@ -559,14 +518,6 @@ void setup() {
   Log.println(F("Starting peripherals..."));
 
   analogReadResolution(12);
-  analogSetPinAttenuation(PIN_LDR, ADC_11db);
-
-  // No pinMode() on the LDR: it would detach the ADC. The ADC init above
-  // switches the pin's pulls off, so set the pull-down after it.
-  if (LDR_USE_PULLDOWN) {
-    gpio_pullup_dis((gpio_num_t)PIN_LDR);
-    gpio_pulldown_en((gpio_num_t)PIN_LDR);
-  }
 
   pinMode(PIN_BUZZER, OUTPUT);
   setBuzzer(false);
@@ -652,14 +603,12 @@ void setup() {
     tempConversionPending = true;
   }
 
-  lastLDRMs = millis();
   lastMPUMs = millis();
   lastQMC6309Ms = millis();
   lastOLEDRefreshMs = millis() - OLED_REFRESH_MS; // first page immediately
   lastSerialMs = millis();
   oledPage = 2; // first refresh advances to page 1
 
-  serviceLDR(millis());
   if (mpuOK) serviceMPU(millis());
 
   updateAlarmOutputs();
@@ -674,7 +623,6 @@ void loop() {
   const uint32_t now = millis();
 
   serviceQMC6309(now);
-  serviceLDR(now);
   serviceDS18B20(now);
   serviceMPU(now);
 
