@@ -140,9 +140,9 @@ flowchart LR
 
 ### Hardware and testing
 
-| Assembled PCB | Octavia, assembled | Octavia, lid open |
+| PCB | Octavia, assembled | Octavia, lid open |
 |---|---|---|
-| ![Assembled PCB](docs/gallery/pcb-assembled.jpg) | ![Octavia assembled](docs/gallery/octavia-assembled.jpg) | ![Octavia lid open](docs/gallery/octavia-open.jpg) |
+| ![PCB](docs/gallery/pcb.jpg) | ![Octavia assembled](docs/gallery/octavia-assembled.jpg) | ![Octavia lid open](docs/gallery/octavia-open.jpg) |
 
 | Enclosure 3D render: assembled, base, lid (as printed) | Laser-cut layout (3 mm acrylic) |
 |---|---|
