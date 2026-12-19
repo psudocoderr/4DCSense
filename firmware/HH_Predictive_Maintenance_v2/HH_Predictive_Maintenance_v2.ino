@@ -7,6 +7,7 @@
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #include "PCBCUPID_QMC6309.h"
+#include <lvgl.h>
 
 // PCB Cupid GLYPH C6: pin mapping: 
 constexpr uint8_t PIN_LDR       = 9;   // LDR PIN
@@ -701,7 +702,6 @@ void printSerialStatus(uint32_t now) {
 
   Log.println(F("====================================="));
 }
-
 
 void setup() {
   Serial.begin(SERIAL_BAUD);
