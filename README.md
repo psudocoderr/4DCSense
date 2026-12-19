@@ -217,4 +217,5 @@ Both files are in `firmware/HH_Predictive_Maintenance_v5/`.
 - `v5.0.0`: v4 with the OLED driven by LVGL and an EEZ Studio (Flow) UI
 - `v5.0.1`: v5.0.0 with the unscii 16 font on the OLED UI
 - `v5.0.2`: v5 with grayscale OLED rendering (fixes missing/thin pixels), unscii 8 font and `UDP_HOSTS`
-- `main`: latest development, currently the same as `v5.0.2`
+- `v5.0.3`: `v5.0.2` with the temperature label moved to its EEZ project position (no longer clipped)
+- `main`: latest development, currently the same as `v5.0.3`
