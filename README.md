@@ -211,7 +211,9 @@ Both files are in `firmware/HH_Predictive_Maintenance_v5/`.
 
 - `v2.0.1`: serial-only firmware (common-anode LED fix on `v2.0.0`)
 - `v3.0.1`: UDP telemetry firmware (common-anode LED fix on `v3.0.0`)
+- `v3.0.2`: `v3.0.1` with UDP telemetry to multiple hosts (`UDP_HOSTS`)
 - `v4.0.0`: serial and UDP in one sketch (`UDP_ENABLED` switch), Adafruit SSD1306 pages on the OLED
+- `v4.0.1`: `v4.0.0` with UDP telemetry to multiple hosts (`UDP_HOSTS`)
 - `v5.0.0`: v4 with the OLED driven by LVGL and an EEZ Studio (Flow) UI
 - `v5.0.1`: v5.0.0 with the unscii 16 font on the OLED UI
-- `main`: latest development, currently the same as `v5.0.1`
+- `main`: latest development: v5 with the grayscale OLED rendering fix, unscii 8 and `UDP_HOSTS`
