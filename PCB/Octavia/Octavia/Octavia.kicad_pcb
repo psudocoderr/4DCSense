@@ -123,7 +123,7 @@
 			(mirror no)
 			(drillshape 0)
 			(scaleselection 1)
-			(outputdirectory "Export/4DCSensePCB")
+			(outputdirectory "Export/OctaviaPCB")
 		)
 	)
 	(footprint "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
@@ -191,7 +191,7 @@
 		(property ki_fp_filters "Connector*:*_1x??_*")
 		(path "/89429049-4126-47bb-8360-3c0f961bfed6")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -511,7 +511,7 @@
 		(property ki_fp_filters "Connector*:*_1x??_*")
 		(path "/1c06f4a8-f5a4-4ef1-9506-9f6837432d41")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -820,7 +820,7 @@
 		)
 		(path "/699d34c4-3f72-411f-ac00-68c1aa215c8a")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -1619,7 +1619,7 @@
 		(property ki_fp_filters "Connector*:*_1x??_*")
 		(path "/89b3e038-2dc9-450f-9f5d-8554bda0b708")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -1915,7 +1915,7 @@
 		)
 		(path "/cec05cbe-68a6-45b1-982f-60029660eea3")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -2370,7 +2370,7 @@
 		(property ki_fp_filters "R_*")
 		(path "/2eb2264f-c458-40fb-bc78-aa7be76201cc")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -2550,7 +2550,7 @@
 		(property ki_fp_filters "Connector*:*_1x??_*")
 		(path "/6c60df48-23af-45bb-a2d4-1819233db653")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -2853,7 +2853,7 @@
 		)
 		(path "/eb16d5b5-aad5-497f-bf7a-362ed726de9a")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -3159,7 +3159,7 @@
 		(property ki_fp_filters "Connector*:*_1x??_*")
 		(path "/ed0e458a-5d36-4521-8d95-a289a4409be0")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -3412,7 +3412,7 @@
 		(property ki_fp_filters "R_*")
 		(path "/fbc5eccd-a0a5-4a11-a549-0a3dad57cb62")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -3752,7 +3752,7 @@
 		)
 		(path "/eb39122e-9b01-41a3-9e2d-1fe14e29aa58")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -3936,7 +3936,7 @@
 		(property ki_fp_filters "R_*")
 		(path "/1c1a7ac8-2543-4873-a2da-1cacfabf95f9")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -4164,7 +4164,7 @@
 		(property ki_fp_filters "LED* LED_SMD:* LED_THT:*")
 		(path "/fc0b7334-badf-4e90-a777-5a98e382a546")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -4447,7 +4447,7 @@
 		(property ki_fp_filters "Connector*:*_1x??_*")
 		(path "/236988b8-8e15-4b93-addb-74a6bf1bd5e5")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")
@@ -4739,7 +4739,7 @@
 		(property ki_fp_filters "TerminalBlock*:*")
 		(path "/0622aaa4-27e9-44ef-9c59-b3ce69e76568")
 		(sheetname "/")
-		(sheetfile "4DCSense.kicad_sch")
+		(sheetfile "Octavia.kicad_sch")
 		(units
 			(unit
 				(name "A")

@@ -11,8 +11,8 @@ fp-info-cache
 \#auto_saved_files#
 
 # Third-party KiCad libs (separate git repos, clone from upstream pcbcupid)
-PCB/4DCSense/imports/pcbcupid-hardware-libraries/
-PCB/4DCSense/imports/pcbcupid-hardware-library/
+PCB/Octavia/imports/pcbcupid-hardware-libraries/
+PCB/Octavia/imports/pcbcupid-hardware-library/
 
 # Editor/OS
 .DS_Store

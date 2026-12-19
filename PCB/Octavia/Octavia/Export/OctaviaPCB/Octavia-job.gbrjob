@@ -9,7 +9,7 @@
   },
   "GeneralSpecs": {
     "ProjectId": {
-      "Name": "4DCSense",
+      "Name": "Octavia",
       "GUID": "34444353-656e-4736-952e-6b696361645f",
       "Revision": "rev?"
     },
@@ -34,47 +34,47 @@
   ],
   "FilesAttributes": [
     {
-      "Path": "4DCSense-F_Cu.gbr",
+      "Path": "Octavia-F_Cu.gbr",
       "FileFunction": "Copper,L1,Top",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "4DCSense-B_Cu.gbr",
+      "Path": "Octavia-B_Cu.gbr",
       "FileFunction": "Copper,L2,Bot",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "4DCSense-F_Paste.gbr",
+      "Path": "Octavia-F_Paste.gbr",
       "FileFunction": "SolderPaste,Top",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "4DCSense-B_Paste.gbr",
+      "Path": "Octavia-B_Paste.gbr",
       "FileFunction": "SolderPaste,Bot",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "4DCSense-F_Silkscreen.gbr",
+      "Path": "Octavia-F_Silkscreen.gbr",
       "FileFunction": "Legend,Top",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "4DCSense-B_Silkscreen.gbr",
+      "Path": "Octavia-B_Silkscreen.gbr",
       "FileFunction": "Legend,Bot",
       "FilePolarity": "Positive"
     },
     {
-      "Path": "4DCSense-F_Mask.gbr",
+      "Path": "Octavia-F_Mask.gbr",
       "FileFunction": "SolderMask,Top",
       "FilePolarity": "Negative"
     },
     {
-      "Path": "4DCSense-B_Mask.gbr",
+      "Path": "Octavia-B_Mask.gbr",
       "FileFunction": "SolderMask,Bot",
       "FilePolarity": "Negative"
     },
     {
-      "Path": "4DCSense-Edge_Cuts.gbr",
+      "Path": "Octavia-Edge_Cuts.gbr",
       "FileFunction": "Profile",
       "FilePolarity": "Positive"
     }
