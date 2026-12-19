@@ -11,8 +11,6 @@
 
 // PCB Cupid GLYPH C6: pin mapping: 
 constexpr uint8_t PIN_LDR       = 9;   // LDR PIN
-// constexpr uint8_t PIN_DRV      = 3;   // Analog DRV output
-constexpr uint8_t PIN_ACS712    = 3;   // ACS712 OUT via 10k/22k divider (ADC1_CH3)
 constexpr uint8_t PIN_DS18B20   = 14;   // OneWireFOR TEMPERATURE
 constexpr uint8_t PIN_I2C_SDA   = 4;   //I2C
 constexpr uint8_t PIN_I2C_SCL   = 5;
@@ -33,14 +31,11 @@ constexpr uint32_t OLED_REFRESH_MS   = 10000; // 10-second refresh
 constexpr uint32_t OLED_PAGE_MS      = 10000; // rotate page every 10 SEC
 
 // Sensor sampling intervals
-// constexpr uint32_t DRV_SAMPLE_MS       = 10;    // 100 samples/second
 constexpr uint32_t LDR_SAMPLE_MS       = 500;
 constexpr uint32_t MPU_SAMPLE_MS       = 100;
 constexpr uint32_t DS18B20_CYCLE_MS    = 1000;
 constexpr uint32_t DS18B20_CONVERT_MS  = 750;   // 12-bit conversion time
 constexpr uint32_t QMC6309_SAMPLE_MS   = 200;
-constexpr uint32_t ACS712_SAMPLE_MS    = 500;
-constexpr uint32_t ACS712_WINDOW_MS    = 40;    // blocking burst: 2 mains cycles @ 50 Hz
 
 // QMC6309 hard-iron offsets in raw counts: (max+min)/2 from flat rotation, set/reset on
 constexpr float QMC6309_X_OFFSET        = -392.0f;   // measured 2026-12-18, flat 360° turns
@@ -48,34 +43,14 @@ constexpr float QMC6309_Y_OFFSET        = -196.0f;
 constexpr float QMC6309_DECLINATION_RAD = 0.22f;  // depends on location
 constexpr float QMC6309_FILTER_ALPHA    = 0.2f;   // 20% weight on each new sample
 
-// DRV calibration: follows the uploaded document's 5000-sample method.
-// The document calculates average(analogRead - 2048), then subtracts it
-// from the live ADC reading. DRV baseline is therefore approximately 2048.
-// constexpr uint16_t DRV_CALIBRATION_SAMPLES = 5000;
-// constexpr int DRV_ADC_MIDPOINT             = 2048;
-// constexpr int DRV_DEVIATION_LIMIT          = 500; // ADC counts from midpoint
-
-// ACS712 current sensor. Powered from 5V: OUT idles at VCC/2 (~2.5V) and
-// swings 0.5-4.5V, so it MUST go through a divider before the 3.3V ADC.
-constexpr float    ACS712_SENSITIVITY_V_PER_A = 0.066f; // 5A: 0.185, 20A: 0.100, 30A: 0.066
-constexpr float    ACS712_DIVIDER_RATIO = 22.0f / (10.0f + 22.0f); // R_bottom / (R_top + R_bottom): 10k top, 22k bottom
-constexpr uint16_t ACS712_CAL_SAMPLES   = 1000;
-constexpr float    ACS712_ZERO_TOLERANCE_MV = 250.0f; // zero must sit near 2.5V * divider
-constexpr float    ACS712_MIN_VALID_MV  = 100.0f;     // below this OUT is disconnected (-30A is still 333 mV)
-constexpr float    ACS712_DEADBAND_A    = 0.15f;      // noise floor: report 0 A below this
-
 // Alarm thresholds - calibrate these on the actual machine
 constexpr float TEMP_WARNING_C              = 60.0f;
 constexpr int   LDR_LOW_PERCENT             = 30;
 constexpr float MPU_ACCEL_DEVIATION_MPS2    = 3.0f;
-// constexpr bool ENABLE_DRV_ALARM          = true;
-constexpr float CURRENT_WARNING_A           = 10.0f;
-constexpr float MACHINE_ON_A                = 0.15f;  // MachineOn column: current >= this. Tune: read current with machine off
 
 // Alarm enable/disable controls
 constexpr bool ENABLE_TEMP_ALARM       = true;
 constexpr bool ENABLE_MPU_ALARM        = true;
-constexpr bool ENABLE_CURRENT_ALARM    = true;
 constexpr bool ENABLE_LOW_LIGHT_ALARM  = false; // buzzer on low light?
 constexpr bool BUZZER_ACTIVE_HIGH      = true;  // set false for active-low module
 
@@ -113,21 +88,12 @@ bool mpuOK = false;
 bool ds18b20OK = false;
 bool rgbPWMOK = false;
 bool qmc6309OK = false;
-bool acs712OK = false;
 
 uint8_t oledAddr = 0, mpuAddr = 0;
-uint8_t oledFails = 0, mpuFails = 0, ds18b20Fails = 0, qmc6309Fails = 0, acs712Fails = 0;
-
-float acs712ZeroMv = 0;        // ADC-pin mV at 0 A, measured in setup()
-float currentA = 0;            // RMS amps (AC or DC magnitude)
+uint8_t oledFails = 0, mpuFails = 0, ds18b20Fails = 0, qmc6309Fails = 0;
 
 int ldrRaw = 0;
 int ldrPercent = 0;
-
-// int32_t drvBias = 0;
-// int drvRaw = 0;
-// int drvCorrected = DRV_ADC_MIDPOINT;
-// int drvDeviation = 0;
 
 float headingDeg = 0;          // raw, unfiltered
 float smoothedHeading = 0;
@@ -148,17 +114,13 @@ float accelerationDeviation = 0;
 
 bool alarmTemperature = false;
 bool alarmLowLight = false;
-// bool alarmDRV = false;
 bool alarmMPU = false;
-bool alarmCurrent = false;
 bool anyWarning = false;
 bool criticalAlarm = false;
 
-// uint32_t lastDRVMs = 0;
 uint32_t lastLDRMs = 0;
 uint32_t lastMPUMs = 0;
 uint32_t lastQMC6309Ms = 0;
-uint32_t lastACS712Ms = 0;
 uint32_t lastOLEDRefreshMs = 0;
 uint32_t lastSerialMs = 0;
 uint32_t lastBuzzerCycleMs = 0;
@@ -225,18 +187,11 @@ void updateAlarmOutputs() {
   alarmLowLight = ENABLE_LOW_LIGHT_ALARM &&
                   (ldrPercent <= LDR_LOW_PERCENT);
 
-  // alarmDRV = ENABLE_DRV_ALARM &&
-  //            (drvDeviation >= DRV_DEVIATION_LIMIT);
-
   alarmMPU = ENABLE_MPU_ALARM &&
              mpuOK &&
              (accelerationDeviation >= MPU_ACCEL_DEVIATION_MPS2);
 
-  alarmCurrent = ENABLE_CURRENT_ALARM &&
-                 acs712OK &&
-                 (currentA >= CURRENT_WARNING_A);
-
-  criticalAlarm = alarmTemperature || alarmMPU || alarmCurrent; // || alarmDRV
+  criticalAlarm = alarmTemperature || alarmMPU;
   anyWarning = criticalAlarm || alarmLowLight;
 
   // RGB priority: RED = critical, AMBER = warning, GREEN = normal.
@@ -266,33 +221,6 @@ void serviceBuzzer(uint32_t now) {
 }
 
 // SENSOR DATA ACQUSITION
-
-// void calibrateDRV() {
-//   Log.println();
-//   Log.println(F("DRV calibration started. Keep the sensor in its normal reference condition."));
-//   int64_t sum = 0;
-
-//   for (uint16_t i = 0; i < DRV_CALIBRATION_SAMPLES; i++) {
-//     sum += (int)analogRead(PIN_DRV) - DRV_ADC_MIDPOINT;
-//     delayMicroseconds(50);
-//   }
-
-//   drvBias = (int32_t)(sum / DRV_CALIBRATION_SAMPLES);
-//   Log.print(F("DRV calibration offset: "));
-//   Log.println(drvBias);
-//   Log.println(F("DRV calibration completed."));
-// }
-
-// void serviceDRV(uint32_t now) {
-//   if (now - lastDRVMs < DRV_SAMPLE_MS) return;
-//   lastDRVMs = now;
-
-//   drvRaw = analogRead(PIN_DRV);
-//   // Retains the uploaded document's bias subtraction method.
-//   drvCorrected = drvRaw - (int)drvBias;
-//   // The document's calibration is referenced to ADC midpoint 2048.
-//   drvDeviation = abs(drvCorrected - DRV_ADC_MIDPOINT);
-// }
 
 // QMC6309 MAGNETOMETER (replaces DRV)
 
@@ -360,59 +288,6 @@ void serviceQMC6309(uint32_t now) {
     if (smoothedHeading >= 360.0f) smoothedHeading -= 360.0f;
   }
   headingDir = qmc6309.headingToDirection(smoothedHeading);
-}
-
-// ACS712 CURRENT SENSOR
-float readACS712AvgMv(uint16_t samples) {
-  uint32_t sum = 0;
-  for (uint16_t i = 0; i < samples; i++) {
-    sum += analogReadMilliVolts(PIN_ACS712);   // eFuse-calibrated, unlike raw counts
-  }
-  return (float)sum / samples;
-}
-
-// Load MUST be off: whatever flows now becomes the zero point.
-void calibrateACS712() {
-  acs712ZeroMv = readACS712AvgMv(ACS712_CAL_SAMPLES);
-  const float expectedMv = 2500.0f * ACS712_DIVIDER_RATIO;
-  acs712OK = fabsf(acs712ZeroMv - expectedMv) < ACS712_ZERO_TOLERANCE_MV;
-
-  if (acs712OK) {
-    Log.printf("ACS712: OK | zero = %.0f mV\n", acs712ZeroMv);
-  } else {
-    Log.printf("ACS712 not detected (zero = %.0f mV, expected ~%.0f). Check 5V and divider.\n",
-                  acs712ZeroMv, expectedMv);
-  }
-}
-
-// RMS over a fixed window: gives |I| for DC and true RMS for AC.
-// ponytail: blocks loop() for ACS712_WINDOW_MS; move to a timer/DMA ADC if 40 ms ever matters.
-void serviceACS712(uint32_t now) {
-  if (!acs712OK || now - lastACS712Ms < ACS712_SAMPLE_MS) return;
-  lastACS712Ms = now;
-
-  float sumMv = 0, sumSq = 0;
-  uint32_t n = 0;
-  const uint32_t start = millis();
-  while (millis() - start < ACS712_WINDOW_MS) {
-    const float mv = analogReadMilliVolts(PIN_ACS712);
-    const float d = mv - acs712ZeroMv;
-    sumMv += mv;
-    sumSq += d * d;
-    n++;
-  }
-
-  if (n == 0 || sumMv / n < ACS712_MIN_VALID_MV) {
-    currentA = 0;
-    sensorFailed(acs712OK, acs712Fails, "ACS712");
-    return;
-  }
-  acs712Fails = 0;
-
-  // pin mV -> sensor mV (undo divider) -> amps
-  const float rmsMv = sqrtf(sumSq / n) / ACS712_DIVIDER_RATIO;
-  currentA = rmsMv / (ACS712_SENSITIVITY_V_PER_A * 1000.0f);
-  if (currentA < ACS712_DEADBAND_A) currentA = 0;
 }
 
 void serviceLDR(uint32_t now) {
@@ -527,17 +402,6 @@ void drawPage0() {
     display.println(F("N/A"));
   }
 
-  display.print(F("Current: "));
-  if (acs712OK) {
-    display.print(currentA, 2);
-    display.println(F(" A"));
-  } else {
-    display.println(F("No sensor"));
-  }
-
-  // display.print(F("DRV deviation: "));
-  // display.println(drvDeviation);
-
   display.setCursor(0, 56);
   display.print(F("Page 1/3  Refresh 10s"));
   display.display();
@@ -573,14 +437,8 @@ void drawPage2() {
   display.print(F("Low light: "));
   display.println(ldrPercent <= LDR_LOW_PERCENT ? F("YES") : F("NO"));
 
-  // display.print(F("DRV signal: "));
-  // display.println(alarmDRV ? F("ALERT") : F("OK"));
-
   display.print(F("MPU vibration: "));
   display.println(alarmMPU ? F("ALERT") : F("OK"));
-
-  display.print(F("Current: "));
-  display.println(alarmCurrent ? F("ALERT") : F("OK"));
 
   display.print(F("MPU temp: "));
   if (mpuOK) {
@@ -620,10 +478,10 @@ void refreshOLED(uint32_t now, bool force = false) {
   // SERIAL TELEMETRY
 // One row per CSV_INTERVAL_MS. Columns (Telemetry Viewer "location"):
 // 0 ax  1 ay  2 az [m/s2] | 3 gx  4 gy  5 gz [rad/s] | 6 LDR [%] |
-// 7 current [A] | 8 heading [deg] | 9 temperature [C] |
+// 7 unused (was current, always 0) | 8 heading [deg] | 9 temperature [C] |
 // 10 magX  11 magY  12 magZ [raw counts, no offsets applied] |
-// 13 SensorOK bitmask: 1 MPU, 2 ACS712, 4 QMC6309, 8 DS18B20 (15 = all valid; a 0 value
-//    with its bit clear means "not found/invalid", not a real zero) | 14 MachineOn 0/1
+// 13 SensorOK bitmask: 1 MPU, 4 QMC6309, 8 DS18B20 (13 = all valid; a 0 value
+//    with its bit clear means "not found/invalid", not a real zero) | 14 unused (was MachineOn, always 0)
 // Missing/invalid sensors print 0 so every row keeps 10 numeric columns.
 void printCSV(uint32_t now) {
   if (now - lastSerialMs < CSV_INTERVAL_MS) return;
@@ -633,12 +491,12 @@ void printCSV(uint32_t now) {
                 mpuOK ? ax : 0.0f, mpuOK ? ay : 0.0f, mpuOK ? az : 0.0f,
                 mpuOK ? gx : 0.0f, mpuOK ? gy : 0.0f, mpuOK ? gz : 0.0f,
                 ldrPercent,
-                acs712OK ? currentA : 0.0f,
+                0.0f,  // was currentA: ACS712 removed, column kept so the viewer layout still matches
                 headingValid ? smoothedHeading : 0.0f,
                 temperatureValid ? temperatureC : 0.0f,
                 headingValid ? magX : 0, headingValid ? magY : 0, headingValid ? magZ : 0,
-                mpuOK | acs712OK << 1 | headingValid << 2 | temperatureValid << 3,
-                acs712OK && currentA >= MACHINE_ON_A);
+                mpuOK | headingValid << 2 | temperatureValid << 3,
+                0);  // was MachineOn (needs ACS712)
 }
 
 void printSerialStatus(uint32_t now) {
@@ -656,13 +514,6 @@ void printSerialStatus(uint32_t now) {
   Log.print(ldrRaw);
   Log.print(F(" | LDR_percent: "));
   Log.println(ldrPercent);
-
-  // Log.print(F("DRV_raw: "));
-  // Log.print(drvRaw);
-  // Log.print(F(" | DRV_corrected: "));
-  // Log.print(drvCorrected);
-  // Log.print(F(" | DRV_deviation: "));
-  // Log.println(drvDeviation);
 
   Log.print(F("Heading_deg: "));
   if (headingValid) {
@@ -693,12 +544,8 @@ void printSerialStatus(uint32_t now) {
     Log.println(F("MPU6050: NOT FOUND"));
   }
 
-  Log.print(F("Current_A: "));
-  if (acs712OK) Log.println(currentA, 2);
-  else Log.println(F("NOT FOUND"));
-
-  Log.printf("Alarm flags [TEMP,LDR,MPU,CUR]: %d,%d,%d,%d\n",
-                alarmTemperature, alarmLowLight, alarmMPU, alarmCurrent);
+  Log.printf("Alarm flags [TEMP,LDR,MPU]: %d,%d,%d\n",
+                alarmTemperature, alarmLowLight, alarmMPU);
 
   Log.println(F("====================================="));
 }
@@ -713,8 +560,6 @@ void setup() {
 
   analogReadResolution(12);
   analogSetPinAttenuation(PIN_LDR, ADC_11db);
-  // analogSetPinAttenuation(PIN_DRV, ADC_11db);
-  analogSetPinAttenuation(PIN_ACS712, ADC_11db);   // 0-~3.1V usable range
 
   // No pinMode() on the LDR: it would detach the ADC. The ADC init above
   // switches the pin's pulls off, so set the pull-down after it.
@@ -722,7 +567,6 @@ void setup() {
     gpio_pullup_dis((gpio_num_t)PIN_LDR);
     gpio_pulldown_en((gpio_num_t)PIN_LDR);
   }
-  // pinMode(PIN_DRV, INPUT);
 
   pinMode(PIN_BUZZER, OUTPUT);
   setBuzzer(false);
@@ -791,9 +635,6 @@ void setup() {
     Log.println(F("DS18B20 not detected. Check 4.7k pull-up."));
   }
 
-  // calibrateDRV();
-  Log.println(F("ACS712 calibrating - keep the load OFF..."));
-  calibrateACS712();
   // QMC6309 shares the OLED I2C bus. Must run after Wire.begin(6,7):
   // its begin() re-calls Wire.begin(), which the core ignores once started.
   qmc6309OK = i2cPresent(QMC6309_I2C_ADDR) && qmc6309.begin();
@@ -811,17 +652,14 @@ void setup() {
     tempConversionPending = true;
   }
 
-  // lastDRVMs = millis();
   lastLDRMs = millis();
   lastMPUMs = millis();
   lastQMC6309Ms = millis();
-  lastACS712Ms = millis();
   lastOLEDRefreshMs = millis() - OLED_REFRESH_MS; // first page immediately
   lastSerialMs = millis();
   oledPage = 2; // first refresh advances to page 1
 
   serviceLDR(millis());
-  // serviceDRV(millis());
   if (mpuOK) serviceMPU(millis());
 
   updateAlarmOutputs();
@@ -835,9 +673,7 @@ void setup() {
 void loop() {
   const uint32_t now = millis();
 
-  // serviceDRV(now);
   serviceQMC6309(now);
-  serviceACS712(now);
   serviceLDR(now);
   serviceDS18B20(now);
   serviceMPU(now);
