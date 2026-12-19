@@ -3,13 +3,19 @@
 #include <math.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
 #include <Adafruit_Sensor.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #include "PCBCUPID_QMC6309.h"
 #include <lvgl.h>
+// EEZ Studio UI: drop the generated files (screens.h/.c, styles, images, fonts, ...)
+// into this folder. Without them v5 still builds and shows a placeholder screen.
+#if __has_include("screens.h")
+#define HAVE_EEZ_UI 1
+#include "screens.h"
+#else
+#define HAVE_EEZ_UI 0
+#endif
 
 // PCB Cupid GLYPH C6: pin mapping: 
 constexpr uint8_t PIN_DS18B20   = 14;   // OneWireFOR TEMPERATURE
@@ -39,11 +45,8 @@ constexpr char     WIFI_PASS[]       = "";
 const IPAddress    UDP_HOST;
 #endif
 constexpr uint16_t UDP_PORT          = 8080;
-constexpr uint8_t  OLED_I2C_ADDRESS   = 0x3C; // Try 0x3D if your OLED uses it
 constexpr uint16_t OLED_WIDTH        = 128; // CHANGE BASED ON REQUIREDMENTS
 constexpr uint16_t OLED_HEIGHT       = 64;  // CHANGE BASED ON REQUIREDMENTS
-constexpr uint32_t OLED_REFRESH_MS   = 10000; // 10-second refresh
-constexpr uint32_t OLED_PAGE_MS      = 10000; // rotate page every 10 SEC
 
 // Sensor sampling intervals
 constexpr uint32_t MPU_SAMPLE_MS       = 100;
@@ -89,7 +92,6 @@ Print &Log = SERIAL_CSV ? (Print &)nullPrint : (Print &)Serial;
 WiFiUDP udp;
 
  // OBJECTS AND SHARED SENSOR DATA
-Adafruit_SSD1306 display(OLED_WIDTH, OLED_HEIGHT, &Wire, -1);
 OneWire oneWire(PIN_DS18B20);
 DallasTemperature ds18b20(&oneWire);
 PCBCUPID_QMC6309 qmc6309(Wire);             // I2C 0x7C, shares the OLED/MPU bus
@@ -101,7 +103,7 @@ bool rgbPWMOK = false;
 bool qmc6309OK = false;
 
 uint8_t oledAddr = 0, mpuAddr = 0;
-uint8_t oledFails = 0, mpuFails = 0, ds18b20Fails = 0, qmc6309Fails = 0;
+uint8_t mpuFails = 0, ds18b20Fails = 0, qmc6309Fails = 0;
 
 float headingDeg = 0;          // raw, unfiltered
 float smoothedHeading = 0;
@@ -127,12 +129,10 @@ bool criticalAlarm = false;
 
 uint32_t lastMPUMs = 0;
 uint32_t lastQMC6309Ms = 0;
-uint32_t lastOLEDRefreshMs = 0;
 uint32_t lastSerialMs = 0;
 uint32_t lastBuzzerCycleMs = 0;
 uint32_t lastBuzzerStateChangeMs = 0;
 
-uint8_t oledPage = 0;
 bool buzzerOn = false;
 
 // SENSOR HEALTH
@@ -361,105 +361,108 @@ void serviceMPU(uint32_t now) {
 }
 
 
-//OLED DISPLAY - THREE PAGES, ONE PAGE EVERY 10 SECONDS
-void oledHeader(const char *title) {
-  display.clearDisplay();
-  display.setTextColor(SSD1306_WHITE);
-  display.setTextSize(1);
-  display.setCursor(0, 0);
-  display.println(title);
-  display.drawLine(0, 10, 127, 10, SSD1306_WHITE);
+// LVGL DISPLAY: SSD1306 128x64 over I2C, rendered by LVGL in 1-bit (I1) colour.
+// Init follows the LVGL Arduino template; the UI itself comes from EEZ Studio.
+#define TFT_HOR_RES   OLED_WIDTH
+#define TFT_VER_RES   OLED_HEIGHT
+
+// I1 = 1 bit per pixel, plus 8 bytes LVGL reserves for the palette. FULL render
+// mode needs the whole screen: 128*64/8 + 8 = 1032 bytes.
+#define DRAW_BUF_SIZE (TFT_HOR_RES * TFT_VER_RES / 8 + 8)
+uint32_t draw_buf[DRAW_BUF_SIZE / 4];
+uint8_t oledFrame[TFT_HOR_RES * TFT_VER_RES / 8];   // SSD1306 column layout
+
+#if LV_USE_LOG != 0
+void my_print(lv_log_level_t level, const char *buf) {
+  LV_UNUSED(level);
+  Log.println(buf);   // Log, not Serial: keeps the CSV stream clean
+}
+#endif
+
+void ssd1306Command(const uint8_t *cmds, size_t n) {
+  Wire.beginTransmission(oledAddr);
+  Wire.write(0x00);                       // control byte: command stream
+  Wire.write(cmds, n);
+  Wire.endTransmission();
 }
 
-void drawPage0() {
-  oledHeader("GLYPH C6 | ENVIRONMENT");
-
-  display.setCursor(0, 14);
-  display.print(F("Temp: "));
-  if (temperatureValid) {
-    display.print(temperatureC, 1);
-    display.println(F(" C"));
-  } else {
-    display.println(F("No sensor"));
-  }
-
-  display.print(F("Heading: "));
-  if (headingValid) {
-    display.print(smoothedHeading, 0);
-    display.print(F(" deg "));
-    display.println(headingDir);
-  } else {
-    display.println(F("N/A"));
-  }
-
-  display.setCursor(0, 56);
-  display.print(F("Page 1/3  Refresh 10s"));
-  display.display();
+void ssd1306Init() {
+  const uint8_t init[] = {
+    0xAE,                                 // display off
+    0xD5, 0x80,                           // clock divide
+    0xA8, TFT_VER_RES - 1,                // multiplex = height - 1
+    0xD3, 0x00,                           // display offset 0
+    0x40,                                 // start line 0
+    0x8D, 0x14,                           // charge pump on (internal VCC)
+    0x20, 0x01,                           // vertical addressing: matches LVGL's vtiled layout
+    0xA1, 0xC8,                           // segment remap + COM scan down (not mirrored)
+    0xDA, TFT_VER_RES == 64 ? 0x12 : 0x02, // COM pins config
+    0x81, 0xCF,                           // contrast
+    0xD9, 0xF1,                           // pre-charge
+    0xDB, 0x40,                           // VCOMH deselect
+    0xA4, 0xA6,                           // show RAM, normal (not inverted)
+    0x2E,                                 // no scrolling
+    0xAF,                                 // display on
+  };
+  ssd1306Command(init, sizeof init);
 }
 
-void drawPage1() {
-  oledHeader("GLYPH C6 | MPU6050");
-
-  display.setCursor(0, 14);
-  if (!mpuOK) {
-    display.println(F("MPU6050 NOT FOUND"));
-  } else {
-    display.print(F("Accel X: ")); display.println(ax, 2);
-    display.print(F("Accel Y: ")); display.println(ay, 2);
-    display.print(F("Accel Z: ")); display.println(az, 2);
-    display.print(F("Gyro X:  ")); display.println(gx, 2);
-    display.print(F("Gyro Y:  ")); display.println(gy, 2);
-    display.print(F("Gyro Z:  ")); display.println(gz, 2);
+/* LVGL calls it when a rendered image needs to be copied to the display */
+void my_disp_flush(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
+  LV_UNUSED(area);                        // FULL mode: always the whole screen
+  px_map += 8;                            // skip the I1 palette
+  // LVGL I1 is row-major (MSB = left pixel). SSD1306 wants 8-pixel vertical
+  // columns, LSB = top, which LVGL can convert to directly.
+  lv_draw_i1_convert_to_vtiled(px_map, sizeof oledFrame, TFT_HOR_RES, TFT_VER_RES,
+                               oledFrame, sizeof oledFrame, true);
+  const uint8_t window[] = {0x21, 0, TFT_HOR_RES - 1, 0x22, 0, TFT_VER_RES / 8 - 1};
+  ssd1306Command(window, sizeof window);
+  for (size_t i = 0; i < sizeof oledFrame; i += 32) {   // ESP32 Wire buffer is 128 B
+    Wire.beginTransmission(oledAddr);
+    Wire.write(0x40);                     // control byte: data stream
+    Wire.write(oledFrame + i, 32);
+    Wire.endTransmission();
   }
-
-  display.setCursor(0, 56);
-  display.print(F("Page 2/3  Accel m/s2"));
-  display.display();
+  lv_display_flush_ready(disp);           // tell LVGL we are ready
 }
 
-void drawPage2() {
-  oledHeader("GLYPH C6 | ALERT STATUS");
-
-  display.setCursor(0, 14);
-  display.print(F("Temperature: "));
-  display.println(alarmTemperature ? F("ALERT") : F("OK"));
-
-  display.print(F("MPU vibration: "));
-  display.println(alarmMPU ? F("ALERT") : F("OK"));
-
-  display.print(F("MPU temp: "));
-  if (mpuOK) {
-    display.print(mpuTemperatureC, 1);
-    display.println(F(" C"));
-  } else {
-    display.println(F("N/A"));
-  }
-
-  display.setCursor(0, 56);
-  display.print(F("Buzzer: "));
-  display.print(buzzerOn ? F("ON") : F("OFF"));
-  display.print(F("  ")); 
-  display.println(anyWarning ? F("WARNING") : F("NORMAL"));
-  display.display();
+/* use Arduino's millis() as tick source */
+static uint32_t my_tick(void) {
+  return millis();
 }
 
-void refreshOLED(uint32_t now, bool force = false) {
+void lvglInit() {
+  lv_init();
+  lv_tick_set_cb(my_tick);                // LVGL needs to know how much time elapsed
+#if LV_USE_LOG != 0
+  lv_log_register_print_cb(my_print);
+#endif
+
+  ssd1306Init();
+  lv_display_t *disp = lv_display_create(TFT_HOR_RES, TFT_VER_RES);
+  lv_display_set_color_format(disp, LV_COLOR_FORMAT_I1);
+  lv_display_set_flush_cb(disp, my_disp_flush);
+  lv_display_set_buffers(disp, draw_buf, NULL, sizeof(draw_buf), LV_DISPLAY_RENDER_MODE_FULL);
+
+#if HAVE_EEZ_UI
+  create_screens();
+  lv_screen_load(*(lv_obj_t **)&objects);  // first screen in the EEZ project
+#else
+  lv_obj_t *scr = lv_screen_active();
+  lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
+  lv_obj_t *label = lv_label_create(scr);
+  lv_obj_set_style_text_color(label, lv_color_white(), 0);
+  lv_label_set_text(label, "OCTAVIA\nno EEZ UI yet");
+  lv_obj_align(label, LV_ALIGN_CENTER, 0, 0);
+#endif
+}
+
+void serviceLVGL() {
   if (!oledOK) return;
-  if (!force && now - lastOLEDRefreshMs < OLED_REFRESH_MS) return;
-
-  lastOLEDRefreshMs = now;
-
-  if (!i2cPresent(oledAddr)) {
-    sensorFailed(oledOK, oledFails, "OLED");
-    return;
-  }
-  oledFails = 0;
-
-  oledPage = (oledPage + 1) % 3;
-
-  if (oledPage == 0) drawPage0();
-  else if (oledPage == 1) drawPage1();
-  else drawPage2();
+#if HAVE_EEZ_UI
+  tick_screen(0);                         // refresh EEZ bindings on the first screen
+#endif
+  lv_timer_handler();                     // let the GUI do its work
 }
 
   // SERIAL TELEMETRY
@@ -574,7 +577,7 @@ void setup() {
   Wire.setClock(100000);
 
   for (uint8_t addr : OLED_ADDRS) {
-    if (i2cPresent(addr) && display.begin(SSD1306_SWITCHCAPVCC, addr)) {
+    if (i2cPresent(addr)) {
       oledAddr = addr;
       oledOK = true;
       break;
@@ -584,13 +587,9 @@ void setup() {
     Log.println(F("SSD1306 not found at 0x3C or 0x3D. Continuing without display."));
   } else {
     Log.printf("SSD1306: OK at 0x%02X\n", oledAddr);
-    display.clearDisplay();
-    display.setTextSize(1);
-    display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 0);
-    display.println(F("GLYPH C6 MONITOR"));
-    display.println(F("Initializing..."));
-    display.display();
+    Log.printf("LVGL %d.%d.%d, EEZ UI: %s\n", lv_version_major(), lv_version_minor(),
+               lv_version_patch(), HAVE_EEZ_UI ? "yes" : "no (placeholder)");
+    lvglInit();
   }
 
   // MPU6050 shares the OLED I2C bus.
@@ -645,18 +644,15 @@ void setup() {
 
   lastMPUMs = millis();
   lastQMC6309Ms = millis();
-  lastOLEDRefreshMs = millis() - OLED_REFRESH_MS; // first page immediately
   lastSerialMs = millis();
-  oledPage = 2; // first refresh advances to page 1
 
   if (mpuOK) serviceMPU(millis());
 
   updateAlarmOutputs();
-  refreshOLED(millis(), true);
+  serviceLVGL();
 
   Log.println(F("Initialization complete."));
   Log.println(F("Serial telemetry interval: 1 second"));
-  Log.println(F("OLED page refresh interval: 10 seconds"));
 }
 
 void loop() {
@@ -669,7 +665,7 @@ void loop() {
   updateAlarmOutputs();
   serviceBuzzer(now);
 
-  refreshOLED(now);
+  serviceLVGL();
   if (SERIAL_CSV) printCSV(now);
   else printSerialStatus(now);
 }

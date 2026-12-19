@@ -28,9 +28,10 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 
 | Path | Contents |
 |------|----------|
-| `firmware/HH_Predictive_Maintenance_v4/HH_Predictive_Maintenance_v4.ino` | Firmware (Arduino, ESP32-C6) |
-| `firmware/HH_Predictive_Maintenance_v4/secrets.h.example` | WiFi / UDP target template (copy to `secrets.h`) |
-| `firmware/HH_Predictive_Maintenance_v4/hh_telemetry_viewer_*_layout.txt` | Telemetry Viewer dashboards (serial and UDP) |
+| `firmware/HH_Predictive_Maintenance_v5/HH_Predictive_Maintenance_v5.ino` | Firmware (Arduino, ESP32-C6) |
+| `firmware/HH_Predictive_Maintenance_v5/screens.h` + EEZ files | OLED UI exported from EEZ Studio (not in the repo yet; optional) |
+| `firmware/HH_Predictive_Maintenance_v5/secrets.h.example` | WiFi / UDP target template (copy to `secrets.h`) |
+| `firmware/HH_Predictive_Maintenance_v5/hh_telemetry_viewer_*_layout.txt` | Telemetry Viewer dashboards (serial and UDP) |
 | `PCB/Octavia/Octavia/Octavia.kicad_pro` | KiCad schematic and PCB |
 | `PCB/Octavia/Octavia/Export/OctaviaPCB/` | Gerbers and drill files for fabrication |
 | `PCB/Octavia/Octavia/output.step`, `output.stl` | 3D model of the board |
@@ -60,10 +61,12 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 
 **Fault tolerance.** On boot, the OLED and MPU are found by probing their possible I2C addresses. A sensor that fails 3 reads in a row (`MAX_CONSECUTIVE_FAILS`) is disabled, and the rest keep running. The CSV carries a validity bitmask, so the viewer can tell a missing sensor from a real zero.
 
-**Display.** The OLED rotates three pages every 10 s:
-1. Environment: temperature, heading
-2. MPU6050: accel and gyro
-3. Alert status
+**Display.** The SSD1306 is driven by [LVGL 9](https://lvgl.io/).
+- **Rendering:** LVGL draws in 1-bit colour (`LV_COLOR_FORMAT_I1`). The flush callback converts each frame to the SSD1306's column layout with `lv_draw_i1_convert_to_vtiled` and sends it over I2C.
+- **UI:** it comes from [EEZ Studio](https://www.envox.eu/studio/). Export the project (LVGL 9, 128 × 64) and copy every generated file into the sketch folder.
+  - At boot the firmware calls `create_screens()` and loads the first screen.
+  - Each pass through `loop()` it calls `tick_screen(0)` and `lv_timer_handler()`.
+  - Without `screens.h` the sketch still builds and shows a placeholder.
 
 **Telemetry.** The sketch sends a CSV row at 10 Hz. Columns are `ax, ay, az, gx, gy, gz, heading, tempC, magX, magY, magZ, validMask`. Rows go out over USB serial (115200 baud) and, with `UDP_ENABLED = true`, over WiFi UDP to port 8080 on the PC set in `secrets.h`. In [Telemetry Viewer](https://github.com/farrellf/TelemetryViewer), load the matching layout file.
 
@@ -77,9 +80,10 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 
 ### Build and flash
 
-1. Install the libraries: Adafruit GFX, Adafruit SSD1306, Adafruit Unified Sensor, OneWire, DallasTemperature, LVGL, PCBCUPID_QMC6309.
+1. Install the libraries: Adafruit Unified Sensor, OneWire, DallasTemperature, LVGL 9 (with `lv_conf.h`, `LV_DRAW_SW_SUPPORT_I1 1`), PCBCUPID_QMC6309.
 2. Copy `secrets.h.example` to `secrets.h` and fill in your SSID, password and PC IP. To use serial only, set `UDP_ENABLED = false`.
-3. Select the ESP32-C6 board and flash `HH_Predictive_Maintenance_v4.ino`.
+3. Optional: copy your EEZ Studio export (`screens.h`, `screens.c` and the rest) into the sketch folder.
+4. Select the ESP32-C6 board, set **Partition Scheme → No OTA (2MB APP/2MB SPIFFS)**, and flash `HH_Predictive_Maintenance_v5.ino`. LVGL makes the sketch too big for the default 1.2 MB app partition.
 
 ## Training process
 
@@ -128,8 +132,8 @@ flowchart LR
 
     subgraph Run["Running on the machine"]
         CLS{"State matches<br/>normal?"}
-        OK["Green LED<br/>OLED: NORMAL"]
-        ALERT["Red LED + buzzer<br/>OLED: ALERT"]
+        OK["Green LED<br/>OLED UI"]
+        ALERT["Red LED + buzzer<br/>OLED UI"]
         CLS -- yes --> OK
         CLS -- no --> ALERT
     end
@@ -187,7 +191,7 @@ To reproduce it, open Telemetry Viewer and import the layout that matches how th
 - `hh_telemetry_viewer_serial_layout.txt` for USB serial, at 115200 baud.
 - `hh_telemetry_viewer_udp_layout.txt` for WiFi, over UDP port 8080.
 
-Both files are in `firmware/HH_Predictive_Maintenance_v4/`.
+Both files are in `firmware/HH_Predictive_Maintenance_v5/`.
 
 ## Team video
 
@@ -197,4 +201,5 @@ Both files are in `firmware/HH_Predictive_Maintenance_v4/`.
 
 - `v2.0.1`: serial-only firmware (common-anode LED fix on `v2.0.0`)
 - `v3.0.1`: UDP telemetry firmware (common-anode LED fix on `v3.0.0`)
-- `main`: v4, both modes in one sketch (`UDP_ENABLED` switch)
+- `v4.0.0`: serial and UDP in one sketch (`UDP_ENABLED` switch), Adafruit SSD1306 pages on the OLED
+- `main`: v5, v4 with the OLED driven by LVGL and an EEZ Studio UI
