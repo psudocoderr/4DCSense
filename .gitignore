@@ -1,0 +1,20 @@
+# Secrets
+secrets.h
+
+# Archives (duplicates of source; v3 zip contains credentials, PCB zip >100MB)
+*.zip
+
+# KiCad
+*.lck
+*-backups/
+fp-info-cache
+\#auto_saved_files#
+
+# Third-party KiCad libs (separate git repos, clone from upstream pcbcupid)
+PCB/4DCSense/imports/pcbcupid-hardware-libraries/
+PCB/4DCSense/imports/pcbcupid-hardware-library/
+
+# Editor/OS
+.DS_Store
+*~
+.history/

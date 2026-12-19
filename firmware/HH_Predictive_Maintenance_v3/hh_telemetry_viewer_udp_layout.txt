@@ -1,0 +1,291 @@
+Telemetry Viewer v0.8 Settings
+
+Settings:
+
+	show hint notifications = true
+	hint notifications color = 0x00FF00
+	show warning notifications = true
+	warning notifications color = 0xFFFF00
+	show failure notifications = true
+	failure notifications color = 0xFF0000
+	show device notifications = true
+	device notifications color = 0x00FFFF
+	automatically reconnect after failures = true
+	tile column count = 6
+	tile row count = 6
+	time format = Only Time
+	show 24-hour time = false
+	show plot tooltips = true
+	chart scaling factor = 1.0
+	antialiasing level = 8
+	show cpu/gpu usage = false
+	fps limit = 0
+
+1 Connections:
+
+	type = UDP
+	server port = 8080
+	protocol = CSV Mode
+	sample rate hz = 10
+	transmit address = 
+	transmit port = 8080
+	transmit data type = Text
+	transmit data = 
+	transmit appends cr = false
+	transmit appends lf = false
+	transmit repeatedly = false
+	transmit repitition interval milliseconds = 1000
+	transmit saved packet count = 0
+	field count = 15
+
+		dataset location = 0
+		binary processor = uint8
+		name = AccelX
+		color = 0xFF0000
+		unit = m/s2
+		conversion factor a = 1.0
+		conversion factor b = 1.0
+
+		dataset location = 1
+		binary processor = uint8
+		name = AccelY
+		color = 0x00FF00
+		unit = m/s2
+		conversion factor a = 1.0
+		conversion factor b = 1.0
+
+		dataset location = 2
+		binary processor = uint8
+		name = AccelZ
+		color = 0x0080FF
+		unit = m/s2
+		conversion factor a = 1.0
+		conversion factor b = 1.0
+
+		dataset location = 3
+		binary processor = uint8
+		name = GyroX
+		color = 0xFF8000
+		unit = rad/s
+		conversion factor a = 1.0
+		conversion factor b = 1.0
+
+		dataset location = 4
+		binary processor = uint8
+		name = GyroY
+		color = 0x00FFFF
+		unit = rad/s
+		conversion factor a = 1.0
+		conversion factor b = 1.0
+
+		dataset location = 5
+		binary processor = uint8
+		name = GyroZ
+		color = 0xFF00FF
+		unit = rad/s
+		conversion factor a = 1.0
+		conversion factor b = 1.0
+
+		dataset location = 6
+		binary processor = uint8
+		name = LDR
+		color = 0xFFFF00
+		unit = %
+		conversion factor a = 1.0
+		conversion factor b = 1.0
+
+		dataset location = 7
+		binary processor = uint8
+		name = Current
+		color = 0xFF4040
+		unit = A
+		conversion factor a = 1.0
+		conversion factor b = 1.0
+
+		dataset location = 8
+		binary processor = uint8
+		name = Heading
+		color = 0x80FF80
+		unit = deg
+		conversion factor a = 1.0
+		conversion factor b = 1.0
+
+		dataset location = 9
+		binary processor = uint8
+		name = Temp
+		color = 0xFFA0A0
+		unit = C
+		conversion factor a = 1.0
+		conversion factor b = 1.0
+
+		dataset location = 10
+		binary processor = uint8
+		name = MagX
+		color = 0xC080FF
+		unit = µT
+		conversion factor a = 10.0
+		conversion factor b = 1.0
+
+		dataset location = 11
+		binary processor = uint8
+		name = MagY
+		color = 0x80C0FF
+		unit = µT
+		conversion factor a = 10.0
+		conversion factor b = 1.0
+
+		dataset location = 12
+		binary processor = uint8
+		name = MagZ
+		color = 0xFFC080
+		unit = µT
+		conversion factor a = 10.0
+		conversion factor b = 1.0
+
+		dataset location = 13
+		binary processor = uint8
+		name = SensorOK
+		color = 0xFFFFFF
+		unit = bits
+		conversion factor a = 1.0
+		conversion factor b = 1.0
+
+		dataset location = 14
+		binary processor = uint8
+		name = MachineOn
+		color = 0x40FF40
+		unit = on
+		conversion factor a = 1.0
+		conversion factor b = 1.0
+
+5 Charts:
+
+	chart type = Time Domain
+	top left x = 0
+	top left y = 0
+	bottom right x = 5
+	bottom right y = 1
+	datasets = AccelX,AccelY,AccelZ
+	bitfield edge states = 
+	bitfield level states = 
+	duration = 100
+	duration unit = Samples
+	cached mode = false
+	legend style = Outer
+	x-axis style = Outer
+	y-axis style = Outer
+	y-axis minimum = -1.0
+	y-axis minimum automatic = true
+	y-axis maximum = 1.0
+	y-axis maximum automatic = true
+	trigger mode = Disabled
+	trigger affects = This Chart
+	trigger type = Rising Edge
+	trigger channel = AccelX
+	trigger level = 0.0
+	trigger hysteresis = 0.0
+	trigger pre/post ratio = 2000
+
+	chart type = Time Domain
+	top left x = 0
+	top left y = 2
+	bottom right x = 5
+	bottom right y = 3
+	datasets = GyroX,GyroY,GyroZ
+	bitfield edge states = 
+	bitfield level states = 
+	duration = 100
+	duration unit = Samples
+	cached mode = false
+	legend style = Outer
+	x-axis style = Outer
+	y-axis style = Outer
+	y-axis minimum = -1.0
+	y-axis minimum automatic = true
+	y-axis maximum = 1.0
+	y-axis maximum automatic = true
+	trigger mode = Disabled
+	trigger affects = This Chart
+	trigger type = Rising Edge
+	trigger channel = GyroX
+	trigger level = 0.0
+	trigger hysteresis = 0.0
+	trigger pre/post ratio = 2000
+
+	chart type = Time Domain
+	top left x = 0
+	top left y = 4
+	bottom right x = 5
+	bottom right y = 4
+	datasets = Temp
+	bitfield edge states = 
+	bitfield level states = 
+	duration = 100
+	duration unit = Samples
+	cached mode = false
+	legend style = Outer
+	x-axis style = Outer
+	y-axis style = Outer
+	y-axis minimum = -1.0
+	y-axis minimum automatic = true
+	y-axis maximum = 1.0
+	y-axis maximum automatic = true
+	trigger mode = Disabled
+	trigger affects = This Chart
+	trigger type = Rising Edge
+	trigger channel = Temp
+	trigger level = 0.0
+	trigger hysteresis = 0.0
+	trigger pre/post ratio = 2000
+
+	chart type = Time Domain
+	top left x = 0
+	top left y = 5
+	bottom right x = 2
+	bottom right y = 5
+	datasets = Heading
+	bitfield edge states = 
+	bitfield level states = 
+	duration = 100
+	duration unit = Samples
+	cached mode = false
+	legend style = Outer
+	x-axis style = Outer
+	y-axis style = Outer
+	y-axis minimum = -1.0
+	y-axis minimum automatic = true
+	y-axis maximum = 1.0
+	y-axis maximum automatic = true
+	trigger mode = Disabled
+	trigger affects = This Chart
+	trigger type = Rising Edge
+	trigger channel = Heading
+	trigger level = 0.0
+	trigger hysteresis = 0.0
+	trigger pre/post ratio = 2000
+
+	chart type = Time Domain
+	top left x = 3
+	top left y = 5
+	bottom right x = 5
+	bottom right y = 5
+	datasets = MagX,MagY,MagZ
+	bitfield edge states = 
+	bitfield level states = 
+	duration = 100
+	duration unit = Samples
+	cached mode = false
+	legend style = Outer
+	x-axis style = Outer
+	y-axis style = Outer
+	y-axis minimum = -1.0
+	y-axis minimum automatic = true
+	y-axis maximum = 1.0
+	y-axis maximum automatic = true
+	trigger mode = Disabled
+	trigger affects = This Chart
+	trigger type = Rising Edge
+	trigger channel = MagX
+	trigger level = 0.0
+	trigger hysteresis = 0.0
+	trigger pre/post ratio = 2000
