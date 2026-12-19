@@ -14,6 +14,8 @@
 #define HAVE_EEZ_UI 1
 #include "src/ui/ui.h"
 #include "src/ui/vars.h"
+#include "src/ui/screens.h"
+LV_FONT_DECLARE(octavia_font_unscii_16);   // octavia_font_unscii_16.c
 #else
 #define HAVE_EEZ_UI 0
 #endif
@@ -451,6 +453,9 @@ void lvglInit() {
 
 #if HAVE_EEZ_UI
   ui_init();                              // EEZ Flow: creates and loads the first screen
+  // Unscii 16 for the whole UI: labels inherit it from the screen. Set here, not in
+  // src/ui/, because EEZ regenerates those files on every export.
+  lv_obj_set_style_text_font(objects.main, &octavia_font_unscii_16, 0);
 #else
   lv_obj_t *scr = lv_screen_active();
   lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
