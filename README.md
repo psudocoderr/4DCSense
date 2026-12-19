@@ -2,13 +2,13 @@
 
 **PCB Cupid Hardware Hackathon 4.0 · KCT Coimbatore** (Track: Retrofit and Revive, Predictive Maintenance for Industrial Machinery)
 
-Octavia is a compact module that tracks a machine's vibration and magnetic-field signature to catch changes like bearing wear or poor lubrication, demonstrated here on a fan.
+Octavia is a compact retrofit module for industrial motors and shop-floor machinery, such as CNC spindles, pumps, conveyors and PCB production equipment. It also fits any other rotating equipment. It tracks the machine's vibration and magnetic-field signature, and an ML model classifies that signature to spot faults like bearing wear, poor lubrication or misalignment, then warns before they turn into breakdowns. We tested it on fans.
 
 ## Reason for making this
 
 CNC machines, PCB manufacturing lines and other rotating equipment rarely fail all at once. A worn bearing, a dry joint, a misaligned shaft or a tired motor first shows up as a small change in how the machine vibrates. It also changes the magnetic field around the motor and the heat it gives off. Most machines already on factory floors have no sensors to notice this. Teams are left choosing between fixed-interval servicing, which wastes parts and downtime on healthy machines, and fixing things after they break, which costs far more.
 
-Octavia is a low-cost retrofit for that gap. It mounts on an existing machine without rewiring or modifying it. It first learns what the machine's normal vibration and magnetic signature look like. It then flags a gradual drift away from that baseline as an early maintenance alert, before the drift becomes a breakdown. We demonstrate it on a fan: a small rotating machine with a motor and bearings, where wear and lubrication faults show up the same way.
+Octavia is a low-cost retrofit for that gap. It mounts on an existing machine without rewiring or modifying it. A neural network trained on the machine's own vibration and magnetic data learns what each normal operating state looks like. When the live signature stops matching, Octavia raises an early maintenance alert, before the fault becomes a breakdown. Industrial motors on the shop floor are the main target. We tested on fans because a fan is a small rotating machine with a motor and bearings, and wear and lubrication faults show up in its signature the same way.
 
 ## Hardware used
 
@@ -35,6 +35,8 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 | `PCB/Octavia/Octavia/Export/OctaviaPCB/` | Gerbers and drill files for fabrication |
 | `PCB/Octavia/Octavia/output.step`, `output.stl` | 3D model of the board |
 | `PCB/Octavia/imports/` | Third-party symbols and footprints (OLED modules) |
+| `docs/ml-pipeline.png` | ML training pipeline |
+| `docs/gallery/` | Build, test and Edge Impulse screenshots |
 | `3D/`, `docs/`, `PCB/*.jpeg` | Photos |
 
 ## Implementation details
@@ -69,18 +71,86 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 
 ## Training process
 
-<!-- TODO (team) -->
+![ML pipeline](docs/ml-pipeline.png)
+
+The model was built in [Edge Impulse](https://edgeimpulse.com/).
+
+**Data**
+- **Acquire:** the accelerometer, gyroscope and magnetometer (9 axes) were sampled at 200 Hz while the fan ran. That gave 46 min 30 s of data in total.
+- **Label:** each recording is tagged with the fan's state: `off`, `speed1`, `speed2` or `speed3`.
+- **Split:** the data was divided into training and test sets: 3975 windows for training and 954 windows for testing.
+
+**Model**
+- **Features:** spectral analysis on 4-second windows, after a 6th-order high-pass filter at 3 Hz. The filter removes gravity and slow drift, so the features capture the vibration spectrum of each axis.
+- **Train:** a neural-network classifier on the spectral features.
+- **Validate:** 20% of the training data was held out for validation.
+  - float32 model: 100% validation accuracy.
+  - int8-quantized model: 99.7% validation accuracy, 0.01 loss.
+
+**Evaluate**
+- **Test:** on unseen test recordings, all four classes were classified correctly (100% accuracy, F1 = 1.00).
+- **Live check:** live classification ran on the real fan. A `speed3` recording was classified as `speed3` with 0.96 to 0.99 confidence across its windows.
+
+The int8 model is 37.2 KB of flash and 35.2 KB of RAM, and inference takes about 113 ms. Those are Edge Impulse's estimates for its Cortex-M4F reference target, so it fits comfortably on a microcontroller.
 
 ## Screenshots
 
-| PCB | Enclosure | ESP32-C6 |
-|-----|-----------|----------|
-| ![PCB](PCB/WhatsApp%20Image%202026-12-17%20at%2017.54.53.jpeg) | ![3D print](3D/3dprint.jpeg) | ![ESP32-C6](docs/esp32-c6.jpeg) |
+### System flow
 
-![PCB](PCB/WhatsApp%20Image%202026-12-17%20at%2017.54.53%20(1).jpeg)
-![PCB](PCB/WhatsApp%20Image%202026-12-17%20at%2018.16.09.jpeg)
+```mermaid
+flowchart LR
+    subgraph Sensors["Sensors on the machine"]
+        MPU["MPU6050<br/>accel + gyro"]
+        QMC["QMC6309<br/>magnetometer"]
+        DS["DS18B20<br/>temperature"]
+    end
+    MPU --> MCU
+    QMC --> MCU
+    DS --> MCU
+    MCU["GLYPH C6<br/>ESP32-C6"]
 
-> TODO (team): add a Telemetry Viewer screenshot and photos of the OLED pages.
+    subgraph Train["Training (Edge Impulse)"]
+        ACQ["Acquire<br/>9 axes @ 200 Hz"] --> LAB["Label<br/>off / speed1-3"] --> FEAT["Spectral features<br/>4 s windows, 3 Hz HPF"] --> NN["Neural network<br/>int8, 99.7% val"]
+    end
+    MCU -- "recordings" --> ACQ
+
+    subgraph Run["Running on the machine"]
+        CLS{"State matches<br/>normal?"}
+        OK["Green LED<br/>OLED: NORMAL"]
+        ALERT["Red LED + buzzer<br/>OLED: ALERT"]
+        CLS -- yes --> OK
+        CLS -- no --> ALERT
+    end
+    NN -- "deployed model" --> CLS
+    MCU -- "live window" --> CLS
+    MCU -- "CSV over serial / UDP" --> TV["Telemetry Viewer"]
+```
+
+### Hardware and testing
+
+| Assembled PCB | 3D-printed enclosure |
+|---|---|
+| ![Assembled PCB](docs/gallery/pcb-assembled.jpg) | ![3D print](3D/3dprint.jpeg) |
+
+| Octavia mounted on the test fan | Test bench |
+|---|---|
+| ![Fan mounted](docs/gallery/fan-mounted.jpg) | ![Test bench](docs/gallery/test-bench.jpg) |
+
+### Model data collection and training
+
+| Data collection (46 min 30 s, 81/19 split) | Spectral features |
+|---|---|
+| ![Data acquisition](docs/gallery/ei-data-acquisition.jpg) | ![Spectral features](docs/gallery/ei-spectral-features.jpg) |
+
+| Training graphs | Test results (100%) |
+|---|---|
+| ![Training graphs](docs/gallery/ei-training-graphs.jpg) | ![Test results](docs/gallery/ei-test-results.jpg) |
+
+### Model outputs
+
+| Live: fan off, classified `off` | Live: fan at speed 3, classified `speed3` |
+|---|---|
+| ![Live off](docs/gallery/ei-live-off.jpg) | ![Live speed3](docs/gallery/ei-live-speed3.jpg) |
 
 ## Team video
 
