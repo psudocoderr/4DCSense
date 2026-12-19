@@ -144,6 +144,10 @@ flowchart LR
 |---|---|---|
 | ![Assembled PCB](docs/gallery/pcb-assembled.jpg) | ![3D print](3D/3dprint.jpeg) | ![Laser-cut layout](3D/laser_preview.png) |
 
+| Enclosure 3D render: assembled, base, lid (as printed) |
+|---|
+| ![Enclosure 3D render](3D/3d_preview.png) |
+
 | Octavia mounted on the test fan | Test bench |
 |---|---|
 | ![Fan mounted](docs/gallery/fan-mounted.jpg) | ![Test bench](docs/gallery/test-bench.jpg) |
