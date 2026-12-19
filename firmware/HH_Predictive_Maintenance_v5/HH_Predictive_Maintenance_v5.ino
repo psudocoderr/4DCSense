@@ -15,7 +15,7 @@
 #include "src/ui/ui.h"
 #include "src/ui/vars.h"
 #include "src/ui/screens.h"
-LV_FONT_DECLARE(octavia_font_unscii_16);   // octavia_font_unscii_16.c
+LV_FONT_DECLARE(octavia_font_unscii_8);    // octavia_font_unscii_8.c
 #else
 #define HAVE_EEZ_UI 0
 #endif
@@ -35,17 +35,17 @@ constexpr uint32_t SERIAL_BAUD       = 115200;
 constexpr bool     SERIAL_CSV        = true;  // true: CSV for Telemetry Viewer, false: readable report
 constexpr uint32_t CSV_INTERVAL_MS   = 100;   // 10 Hz, matches MPU_SAMPLE_MS
 // UDP telemetry: same CSV row as serial, sent to Telemetry Viewer's UDP connection.
-// Set UDP_HOST to the PC's LAN IP and match the port in Telemetry Viewer.
+// List every receiver in UDP_HOSTS (LAN PC, public IP/relay, ...) and match the port in Telemetry Viewer.
 // false = serial only (old v2 behaviour; WiFi never starts, secrets.h not needed).
 // Load hh_telemetry_viewer_udp_layout.txt or hh_telemetry_viewer_serial_layout.txt to match.
 constexpr bool     UDP_ENABLED       = true;
 #if __has_include("secrets.h")
-#include "secrets.h"  // WIFI_SSID, WIFI_PASS, UDP_HOST; copy secrets.h.example to secrets.h
+#include "secrets.h"  // WIFI_SSID, WIFI_PASS, UDP_HOSTS; copy secrets.h.example to secrets.h
 #else
 static_assert(!UDP_ENABLED, "UDP_ENABLED needs secrets.h: copy secrets.h.example to secrets.h");
 constexpr char     WIFI_SSID[]       = "";
 constexpr char     WIFI_PASS[]       = "";
-const IPAddress    UDP_HOST;
+const IPAddress    UDP_HOSTS[] = {IPAddress()};
 #endif
 constexpr uint16_t UDP_PORT          = 8080;
 constexpr uint16_t OLED_WIDTH        = 128; // CHANGE BASED ON REQUIREDMENTS
@@ -368,14 +368,18 @@ void serviceMPU(uint32_t now) {
 }
 
 
-// LVGL DISPLAY: SSD1306 128x64 over I2C, rendered by LVGL in 1-bit (I1) colour.
+// LVGL DISPLAY: SSD1306 128x64 over I2C. LVGL renders 8-bit grayscale (L8) and the
+// flush thresholds it to 1 bit. LVGL's own I1 mode drops every anti-aliased pixel
+// below 100% coverage, which leaves text and arcs thin and broken.
 // Init follows the LVGL Arduino template; the UI itself comes from EEZ Studio.
 #define TFT_HOR_RES   OLED_WIDTH
 #define TFT_VER_RES   OLED_HEIGHT
 
-// I1 = 1 bit per pixel, plus 8 bytes LVGL reserves for the palette. FULL render
-// mode needs the whole screen: 128*64/8 + 8 = 1032 bytes.
-#define DRAW_BUF_SIZE (TFT_HOR_RES * TFT_VER_RES / 8 + 8)
+// L8 = 1 byte per pixel. FULL render mode needs the whole screen: 128*64 = 8 KB.
+#define DRAW_BUF_SIZE (TFT_HOR_RES * TFT_VER_RES)
+// Grayscale level (0-255) at or above which a pixel lights. Lower = bolder strokes.
+// 64 keeps the EEZ default font (Montserrat 14) solid; tune on the real OLED.
+constexpr uint8_t OLED_THRESHOLD = 64;
 uint32_t draw_buf[DRAW_BUF_SIZE / 4];
 uint8_t oledFrame[TFT_HOR_RES * TFT_VER_RES / 8];   // SSD1306 column layout
 
@@ -401,7 +405,7 @@ void ssd1306Init() {
     0xD3, 0x00,                           // display offset 0
     0x40,                                 // start line 0
     0x8D, 0x14,                           // charge pump on (internal VCC)
-    0x20, 0x01,                           // vertical addressing: matches LVGL's vtiled layout
+    0x20, 0x01,                           // vertical addressing: column-major frame
     0xA1, 0xC8,                           // segment remap + COM scan down (not mirrored)
     0xDA, TFT_VER_RES == 64 ? 0x12 : 0x02, // COM pins config
     0x81, 0xCF,                           // contrast
@@ -417,11 +421,13 @@ void ssd1306Init() {
 /* LVGL calls it when a rendered image needs to be copied to the display */
 void my_disp_flush(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
   LV_UNUSED(area);                        // FULL mode: always the whole screen
-  px_map += 8;                            // skip the I1 palette
-  // LVGL I1 is row-major (MSB = left pixel). SSD1306 wants 8-pixel vertical
-  // columns, LSB = top, which LVGL can convert to directly.
-  lv_draw_i1_convert_to_vtiled(px_map, sizeof oledFrame, TFT_HOR_RES, TFT_VER_RES,
-                               oledFrame, sizeof oledFrame, true);
+  // L8 is row-major, 1 byte per pixel. SSD1306 vertical addressing wants each
+  // column as TFT_VER_RES/8 bytes, LSB = top pixel of the 8-pixel page.
+  memset(oledFrame, 0, sizeof oledFrame);
+  for (uint16_t x = 0; x < TFT_HOR_RES; x++)
+    for (uint16_t y = 0; y < TFT_VER_RES; y++)
+      if (px_map[y * TFT_HOR_RES + x] >= OLED_THRESHOLD)
+        oledFrame[x * (TFT_VER_RES / 8) + y / 8] |= 1 << (y % 8);
   const uint8_t window[] = {0x21, 0, TFT_HOR_RES - 1, 0x22, 0, TFT_VER_RES / 8 - 1};
   ssd1306Command(window, sizeof window);
   for (size_t i = 0; i < sizeof oledFrame; i += 32) {   // ESP32 Wire buffer is 128 B
@@ -447,15 +453,15 @@ void lvglInit() {
 
   ssd1306Init();
   lv_display_t *disp = lv_display_create(TFT_HOR_RES, TFT_VER_RES);
-  lv_display_set_color_format(disp, LV_COLOR_FORMAT_I1);
+  lv_display_set_color_format(disp, LV_COLOR_FORMAT_L8);
   lv_display_set_flush_cb(disp, my_disp_flush);
   lv_display_set_buffers(disp, draw_buf, NULL, sizeof(draw_buf), LV_DISPLAY_RENDER_MODE_FULL);
 
 #if HAVE_EEZ_UI
   ui_init();                              // EEZ Flow: creates and loads the first screen
-  // Unscii 16 for the whole UI: labels inherit it from the screen. Set here, not in
-  // src/ui/, because EEZ regenerates those files on every export.
-  lv_obj_set_style_text_font(objects.main, &octavia_font_unscii_16, 0);
+  // Unscii 8: an 8x8 pixel font made for small 1-bit screens. Labels inherit it from
+  // the screen. Set here, not in src/ui/, because EEZ regenerates those files.
+  lv_obj_set_style_text_font(objects.main, &octavia_font_unscii_8, 0);
 #else
   lv_obj_t *scr = lv_screen_active();
   lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
@@ -528,9 +534,11 @@ void printCSV(uint32_t now) {
 
   // Not connected yet (or dropped): skip the packet; WiFi reconnects on its own.
   if (UDP_ENABLED && WiFi.status() == WL_CONNECTED) {
-    udp.beginPacket(UDP_HOST, UDP_PORT);
-    udp.write((const uint8_t *)line, len);
-    udp.endPacket();
+    for (const IPAddress &host : UDP_HOSTS) {   // same row to every receiver
+      udp.beginPacket(host, UDP_PORT);
+      udp.write((const uint8_t *)line, len);
+      udp.endPacket();
+    }
   }
 }
 

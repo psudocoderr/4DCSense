@@ -78,7 +78,7 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 
   - **Placeholder:** without `src/ui/`, the sketch still builds and shows a placeholder.
 
-**Telemetry.** The sketch sends a CSV row at 10 Hz. Columns are `ax, ay, az, gx, gy, gz, heading, tempC, magX, magY, magZ, validMask`. Rows go out over USB serial (115200 baud) and, with `UDP_ENABLED = true`, over WiFi UDP to port 8080 on the PC set in `secrets.h`. In [Telemetry Viewer](https://github.com/farrellf/TelemetryViewer), load the matching layout file.
+**Telemetry.** The sketch sends a CSV row at 10 Hz. Columns are `ax, ay, az, gx, gy, gz, heading, tempC, magX, magY, magZ, validMask`. Rows go out over USB serial (115200 baud) and, with `UDP_ENABLED = true`, over WiFi UDP to port 8080 on every address in `UDP_HOSTS` (`secrets.h`), e.g. a LAN PC and a public IP or relay. In [Telemetry Viewer](https://github.com/farrellf/TelemetryViewer), load the matching layout file.
 
 **Enclosure.** It's an octagon sized to the PCB, generated from `enclosure_source.py` in two variants.
 - **3D print:** a base and a lid.
@@ -91,7 +91,7 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 ### Build and flash
 
 1. Install the libraries: Adafruit Unified Sensor, OneWire, DallasTemperature, LVGL 9 (with `lv_conf.h`, `LV_DRAW_SW_SUPPORT_I1 1`), PCBCUPID_QMC6309.
-2. Copy `secrets.h.example` to `secrets.h` and fill in your SSID, password and PC IP. To use serial only, set `UDP_ENABLED = false`.
+2. Copy `secrets.h.example` to `secrets.h` and fill in your SSID, password and the receiver IPs in `UDP_HOSTS`. To use serial only, set `UDP_ENABLED = false`.
 3. To change the OLED UI, edit `OctaviaUI.eez-project` in EEZ Studio and build it. The output goes to `src/ui/`.
 4. Select the ESP32-C6 board, set **Partition Scheme → No OTA (2MB APP/2MB SPIFFS)**, and flash `HH_Predictive_Maintenance_v5.ino`. LVGL makes the sketch too big for the default 1.2 MB app partition.
 
