@@ -22,7 +22,7 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 | RGB LED (common anode) | Status: green normal, red alarm | PWM: R 18, G 19, B 20 | |
 | Buzzer | Audible alarm | pin 21 | |
 | Custom PCB | Carrier board for the modules above | KiCad, see below | |
-| Octagonal enclosure | Housing: 3D-printed (PLA) or laser-cut 3 mm acrylic | see `3D/octagon_enclosure/` | |
+| Octagonal enclosure | Housing: 3D-printed or laser-cut 3 mm acrylic | see `3D/octagon_enclosure/` | |
 
 ## Code locations
 
@@ -69,7 +69,7 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 
 **Enclosure.** It's an octagon sized to the PCB, generated from `enclosure_source.py` in two variants.
 - **3D print:** a base and a lid.
-  - **Base:** 2 mm walls, M2 standoffs for the PCB, a USB slot, wire slots in the four diagonal walls, and two mounting ears (4.3 mm holes) for fixing it to the machine.
+  - **Base:** 2 mm walls, standoffs for the PCB, a USB slot, wire slots in the four diagonal walls, and two mounting ears (4.3 mm holes) for fixing it to the machine.
   - **Lid:** an OLED window with a chamfered bezel, a buzzer grille, a hole for the RGB LED, and an engraved vibration waveform.
 - **Laser cut:** the same layout from one 208 × 185 mm sheet of 3 mm acrylic, with 0.15 mm kerf compensation.
   - **Pieces:** top and bottom plates, eight tabbed wall panels (USB, wire-slot and plain), and 28 standoff washers.
