@@ -154,7 +154,7 @@ flowchart LR
 
 ## Team video
 
-> TODO (team): add the video link here.
+[Watch the Octavia team video on Google Drive](https://drive.google.com/file/d/1EEWpMUiIL98RLacNqIiDL0lrAtKjaHKi/view?usp=sharing)
 
 ## Releases
 
