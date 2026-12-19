@@ -9,6 +9,7 @@
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #include "PCBCUPID_QMC6309.h"
+#include <lvgl.h>
 
 // PCB Cupid GLYPH C6: pin mapping: 
 constexpr uint8_t PIN_LDR       = 2;   // LDR PIN
