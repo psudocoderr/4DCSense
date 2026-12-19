@@ -73,6 +73,7 @@ constexpr uint32_t BUZZER_BEEP_PERIOD_MS = 1000;
 // RGB PWM
 constexpr uint32_t RGB_PWM_FREQUENCY  = 5000;
 constexpr uint8_t RGB_PWM_RESOLUTION  = 8; // duty 0..255
+constexpr bool    RGB_COMMON_ANODE    = true; // set false for common-cathode LED
 
 // Sensor presence / fault handling
 constexpr uint8_t OLED_ADDRS[] = {0x3C, 0x3D};    // probed in order
@@ -178,7 +179,9 @@ void setBuzzer(bool on) {
 
 void setRGB(uint8_t red, uint8_t green, uint8_t blue) {
   if (!rgbPWMOK) return;
-  // Common-cathode LED: 0 = OFF, 255 = full brightness.
+  // Callers pass 0 = OFF, 255 = full brightness. Common anode sinks current,
+  // so the duty is inverted: 255 = OFF.
+  if (RGB_COMMON_ANODE) { red = 255 - red; green = 255 - green; blue = 255 - blue; }
   ledcWrite(PIN_RGB_R, red);
   ledcWrite(PIN_RGB_G, green);
   ledcWrite(PIN_RGB_B, blue);
