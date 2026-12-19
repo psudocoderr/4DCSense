@@ -22,7 +22,7 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 | RGB LED (common anode) | Status: green normal, red alarm | PWM: R 18, G 19, B 20 | |
 | Buzzer | Audible alarm | pin 21 | |
 | Custom PCB | Carrier board for the modules above | KiCad, see below | |
-| 3D-printed enclosure | Housing | see `3D/` | |
+| Octagonal enclosure | Housing: 3D-printed (PLA) or laser-cut 3 mm acrylic | see `3D/octagon_enclosure/` | |
 
 ## Code locations
 
@@ -35,6 +35,10 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 | `PCB/Octavia/Octavia/Export/OctaviaPCB/` | Gerbers and drill files for fabrication |
 | `PCB/Octavia/Octavia/output.step`, `output.stl` | 3D model of the board |
 | `PCB/Octavia/imports/` | Third-party symbols and footprints (OLED modules) |
+| `3D/octagon_enclosure/enclosure_source.py` | CadQuery script that generates every enclosure file below |
+| `3D/octagon_enclosure/base_3dprint.stl`, `lid_3dprint.stl` | 3D-print enclosure (base + lid) |
+| `3D/octagon_enclosure/enclosure_3d_assembly.step` | Assembled enclosure for CAD |
+| `3D/octagon_enclosure/lasercut_3mm_acrylic.dxf`, `.svg` | Laser-cut version, 3 mm acrylic (red = cut, blue = engrave) |
 | `docs/ml-pipeline.png` | ML training pipeline |
 | `docs/gallery/` | Build, test and Edge Impulse screenshots |
 | `3D/`, `docs/`, `PCB/*.jpeg` | Photos |
@@ -62,6 +66,14 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 3. Alert status
 
 **Telemetry.** The sketch sends a CSV row at 10 Hz. Columns are `ax, ay, az, gx, gy, gz, heading, tempC, magX, magY, magZ, validMask`. Rows go out over USB serial (115200 baud) and, with `UDP_ENABLED = true`, over WiFi UDP to port 8080 on the PC set in `secrets.h`. In [Telemetry Viewer](https://github.com/farrellf/TelemetryViewer), load the matching layout file.
+
+**Enclosure.** It's an octagon sized to the PCB, generated from `enclosure_source.py` in two variants.
+- **3D print:** a base and a lid.
+  - **Base:** 2 mm walls, M2 standoffs for the PCB, a USB slot, wire slots in the four diagonal walls, and two mounting ears (4.3 mm holes) for fixing it to the machine.
+  - **Lid:** an OLED window with a chamfered bezel, a buzzer grille, a hole for the RGB LED, and an engraved vibration waveform.
+- **Laser cut:** the same layout from one 208 × 185 mm sheet of 3 mm acrylic, with 0.15 mm kerf compensation.
+  - **Pieces:** top and bottom plates, eight tabbed wall panels (USB, wire-slot and plain), and 28 standoff washers.
+  - **Assembly:** the wall panels slot into the plates.
 
 ### Build and flash
 
@@ -128,9 +140,9 @@ flowchart LR
 
 ### Hardware and testing
 
-| Assembled PCB | 3D-printed enclosure |
-|---|---|
-| ![Assembled PCB](docs/gallery/pcb-assembled.jpg) | ![3D print](3D/3dprint.jpeg) |
+| Assembled PCB | 3D-printed enclosure | Laser-cut layout (3 mm acrylic) |
+|---|---|---|
+| ![Assembled PCB](docs/gallery/pcb-assembled.jpg) | ![3D print](3D/3dprint.jpeg) | ![Laser-cut layout](3D/laser_preview.png) |
 
 | Octavia mounted on the test fan | Test bench |
 |---|---|
@@ -151,6 +163,27 @@ flowchart LR
 | Live: fan off, classified `off` | Live: fan at speed 3, classified `speed3` |
 |---|---|
 | ![Live off](docs/gallery/ei-live-off.jpg) | ![Live speed3](docs/gallery/ei-live-speed3.jpg) |
+
+### Telemetry Viewer
+
+<!-- TODO (team): save a screenshot as docs/gallery/telemetry-viewer.png and uncomment the next line -->
+<!-- ![Telemetry Viewer dashboard](docs/gallery/telemetry-viewer.png) -->
+
+Live dashboard in [Telemetry Viewer](https://github.com/farrellf/TelemetryViewer), streaming Octavia's CSV at 10 Hz. Each chart shows the last 100 samples (10 s):
+
+| Chart | Datasets |
+|---|---|
+| Acceleration | AccelX, AccelY, AccelZ |
+| Gyroscope | GyroX, GyroY, GyroZ |
+| Temperature | Temp (DS18B20) |
+| Heading | Heading (QMC6309, filtered) |
+| Magnetic field | MagX, MagY, MagZ |
+
+To reproduce it, open Telemetry Viewer and import the layout that matches how the board is connected:
+- `hh_telemetry_viewer_serial_layout.txt` for USB serial, at 115200 baud.
+- `hh_telemetry_viewer_udp_layout.txt` for WiFi, over UDP port 8080.
+
+Both files are in `firmware/HH_Predictive_Maintenance_v4/`.
 
 ## Team video
 
