@@ -12,7 +12,7 @@
 #include <lvgl.h>
 
 // PCB Cupid GLYPH C6: pin mapping: 
-constexpr uint8_t PIN_LDR       = 2;   // LDR PIN
+// constexpr uint8_t PIN_LDR       = 2;   // LDR PIN
 // constexpr uint8_t PIN_DRV      = 3;   // Analog DRV output
 constexpr uint8_t PIN_ACS712    = 3;   // ACS712 OUT via 10k/22k divider (ADC1_CH3)
 constexpr uint8_t PIN_DS18B20   = 1;   // OneWireFOR TEMPERATURE
@@ -41,7 +41,7 @@ constexpr uint32_t OLED_PAGE_MS      = 10000; // rotate page every 10 SEC
 
 // Sensor sampling intervals
 // constexpr uint32_t DRV_SAMPLE_MS       = 10;    // 100 samples/second
-constexpr uint32_t LDR_SAMPLE_MS       = 500;
+// constexpr uint32_t LDR_SAMPLE_MS       = 500;
 constexpr uint32_t MPU_SAMPLE_MS       = 100;
 constexpr uint32_t DS18B20_CYCLE_MS    = 1000;
 constexpr uint32_t DS18B20_CONVERT_MS  = 750;   // 12-bit conversion time
@@ -73,7 +73,7 @@ constexpr float    ACS712_DEADBAND_A    = 0.15f;      // noise floor: report 0 A
 
 // Alarm thresholds - calibrate these on the actual machine
 constexpr float TEMP_WARNING_C              = 60.0f;
-constexpr int   LDR_LOW_PERCENT             = 30;
+// constexpr int   LDR_LOW_PERCENT             = 30;
 constexpr float MPU_ACCEL_DEVIATION_MPS2    = 3.0f;
 // constexpr bool ENABLE_DRV_ALARM          = true;
 constexpr float CURRENT_WARNING_A           = 10.0f;
@@ -98,7 +98,7 @@ constexpr uint8_t RGB_PWM_RESOLUTION  = 8; // duty 0..255
 constexpr uint8_t OLED_ADDRS[] = {0x3C, 0x3D};    // probed in order
 constexpr uint8_t MPU_ADDRS[]  = {0x68, 0x69};    // AD0 low / high
 constexpr uint8_t MAX_CONSECUTIVE_FAILS = 3;      // failed reads before a sensor is disabled
-constexpr bool LDR_USE_PULLDOWN = true;           // empty socket reads 0 instead of noise.
+// constexpr bool LDR_USE_PULLDOWN = true;           // empty socket reads 0 instead of noise.
                                                   // Internal ~45k pull-down loads the LDR divider:
                                                   // set false if it skews your readings.
  
@@ -129,8 +129,8 @@ uint8_t oledFails = 0, mpuFails = 0, ds18b20Fails = 0, qmc6309Fails = 0, acs712F
 float acs712ZeroMv = 0;        // ADC-pin mV at 0 A, measured in setup()
 float currentA = 0;            // RMS amps (AC or DC magnitude)
 
-int ldrRaw = 0;
-int ldrPercent = 0;
+// int ldrRaw = 0;
+// int ldrPercent = 0;
 
 // int32_t drvBias = 0;
 // int drvRaw = 0;
@@ -163,7 +163,7 @@ bool anyWarning = false;
 bool criticalAlarm = false;
 
 // uint32_t lastDRVMs = 0;
-uint32_t lastLDRMs = 0;
+// uint32_t lastLDRMs = 0;
 uint32_t lastMPUMs = 0;
 uint32_t lastQMC6309Ms = 0;
 uint32_t lastACS712Ms = 0;
@@ -230,8 +230,8 @@ void updateAlarmOutputs() {
                      temperatureValid &&
                      (temperatureC >= TEMP_WARNING_C);
 
-  alarmLowLight = ENABLE_LOW_LIGHT_ALARM &&
-                  (ldrPercent <= LDR_LOW_PERCENT);
+  // alarmLowLight = ENABLE_LOW_LIGHT_ALARM &&
+  //                 (ldrPercent <= LDR_LOW_PERCENT);
 
   // alarmDRV = ENABLE_DRV_ALARM &&
   //            (drvDeviation >= DRV_DEVIATION_LIMIT);
@@ -423,14 +423,14 @@ void serviceACS712(uint32_t now) {
   if (currentA < ACS712_DEADBAND_A) currentA = 0;
 }
 
-void serviceLDR(uint32_t now) {
-  if (now - lastLDRMs < LDR_SAMPLE_MS) return;
-  lastLDRMs = now;
+// void serviceLDR(uint32_t now) {
+//   if (now - lastLDRMs < LDR_SAMPLE_MS) return;
+//   lastLDRMs = now;
 
-  ldrRaw = analogRead(PIN_LDR);
-  ldrPercent = (int)lroundf((ldrRaw / 4095.0f) * 100.0f);
-  ldrPercent = constrain(ldrPercent, 0, 100);
-}
+//   ldrRaw = analogRead(PIN_LDR);
+//   ldrPercent = (int)lroundf((ldrRaw / 4095.0f) * 100.0f);
+//   ldrPercent = constrain(ldrPercent, 0, 100);
+// }
 
 void serviceDS18B20(uint32_t now) {
   if (!ds18b20OK) return;
@@ -520,11 +520,11 @@ void drawPage0() {
     display.println(F("No sensor"));
   }
 
-  display.print(F("LDR: "));
-  display.print(ldrPercent);
-  display.print(F("% ("));
-  display.print(ldrRaw);
-  display.println(F(")"));
+  // display.print(F("LDR: "));
+  // display.print(ldrPercent);
+  // display.print(F("% ("));
+  // display.print(ldrRaw);
+  // display.println(F(")"));
 
   display.print(F("Heading: "));
   if (headingValid) {
@@ -578,8 +578,8 @@ void drawPage2() {
   display.print(F("Temperature: "));
   display.println(alarmTemperature ? F("ALERT") : F("OK"));
 
-  display.print(F("Low light: "));
-  display.println(ldrPercent <= LDR_LOW_PERCENT ? F("YES") : F("NO"));
+  // display.print(F("Low light: "));
+  // display.println(ldrPercent <= LDR_LOW_PERCENT ? F("YES") : F("NO"));
 
   // display.print(F("DRV signal: "));
   // display.println(alarmDRV ? F("ALERT") : F("OK"));
@@ -627,7 +627,7 @@ void refreshOLED(uint32_t now, bool force = false) {
 
   // SERIAL TELEMETRY
 // One row per CSV_INTERVAL_MS. Columns (Telemetry Viewer "location"):
-// 0 ax  1 ay  2 az [m/s2] | 3 gx  4 gy  5 gz [rad/s] | 6 LDR [%] |
+// 0 ax  1 ay  2 az [m/s2] | 3 gx  4 gy  5 gz [rad/s] | 6 unused (was LDR, always 0) |
 // 7 current [A] | 8 heading [deg] | 9 temperature [C] |
 // 10 magX  11 magY  12 magZ [raw counts, no offsets applied] |
 // 13 SensorOK bitmask: 1 MPU, 2 ACS712, 4 QMC6309, 8 DS18B20 (15 = all valid; a 0 value
@@ -642,7 +642,7 @@ void printCSV(uint32_t now) {
                 "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.2f,%.1f,%.2f,%d,%d,%d,%d,%d\n",
                 mpuOK ? ax : 0.0f, mpuOK ? ay : 0.0f, mpuOK ? az : 0.0f,
                 mpuOK ? gx : 0.0f, mpuOK ? gy : 0.0f, mpuOK ? gz : 0.0f,
-                ldrPercent,
+                0,  // was ldrPercent: LDR removed, column kept so the viewer layout still matches
                 acs712OK ? currentA : 0.0f,
                 headingValid ? smoothedHeading : 0.0f,
                 temperatureValid ? temperatureC : 0.0f,
@@ -672,10 +672,10 @@ void printSerialStatus(uint32_t now) {
   if (temperatureValid) Log.println(temperatureC, 2);
   else Log.println(F("INVALID"));
 
-  Log.print(F("LDR_raw: "));
-  Log.print(ldrRaw);
-  Log.print(F(" | LDR_percent: "));
-  Log.println(ldrPercent);
+  // Log.print(F("LDR_raw: "));
+  // Log.print(ldrRaw);
+  // Log.print(F(" | LDR_percent: "));
+  // Log.println(ldrPercent);
 
   // Log.print(F("DRV_raw: "));
   // Log.print(drvRaw);
@@ -717,8 +717,8 @@ void printSerialStatus(uint32_t now) {
   if (acs712OK) Log.println(currentA, 2);
   else Log.println(F("NOT FOUND"));
 
-  Log.printf("Alarm flags [TEMP,LDR,MPU,CUR]: %d,%d,%d,%d\n",
-                alarmTemperature, alarmLowLight, alarmMPU, alarmCurrent);
+  Log.printf("Alarm flags [TEMP,MPU,CUR]: %d,%d,%d\n",
+                alarmTemperature, alarmMPU, alarmCurrent);
 
   Log.println(F("====================================="));
 }
@@ -740,16 +740,16 @@ void setup() {
   }
 
   analogReadResolution(12);
-  analogSetPinAttenuation(PIN_LDR, ADC_11db);
+  // analogSetPinAttenuation(PIN_LDR, ADC_11db);
   // analogSetPinAttenuation(PIN_DRV, ADC_11db);
   analogSetPinAttenuation(PIN_ACS712, ADC_11db);   // 0-~3.1V usable range
 
   // No pinMode() on the LDR: it would detach the ADC. The ADC init above
   // switches the pin's pulls off, so set the pull-down after it.
-  if (LDR_USE_PULLDOWN) {
-    gpio_pullup_dis((gpio_num_t)PIN_LDR);
-    gpio_pulldown_en((gpio_num_t)PIN_LDR);
-  }
+  // if (LDR_USE_PULLDOWN) {
+  //   gpio_pullup_dis((gpio_num_t)PIN_LDR);
+  //   gpio_pulldown_en((gpio_num_t)PIN_LDR);
+  // }
   // pinMode(PIN_DRV, INPUT);
 
   pinMode(PIN_BUZZER, OUTPUT);
@@ -840,7 +840,7 @@ void setup() {
   }
 
   // lastDRVMs = millis();
-  lastLDRMs = millis();
+  // lastLDRMs = millis();
   lastMPUMs = millis();
   lastQMC6309Ms = millis();
   lastACS712Ms = millis();
@@ -848,7 +848,7 @@ void setup() {
   lastSerialMs = millis();
   oledPage = 2; // first refresh advances to page 1
 
-  serviceLDR(millis());
+  // serviceLDR(millis());
   // serviceDRV(millis());
   if (mpuOK) serviceMPU(millis());
 
@@ -866,7 +866,7 @@ void loop() {
   // serviceDRV(now);
   serviceQMC6309(now);
   serviceACS712(now);
-  serviceLDR(now);
+  // serviceLDR(now);
   serviceDS18B20(now);
   serviceMPU(now);
 
