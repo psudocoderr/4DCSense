@@ -26,9 +26,9 @@ constexpr uint32_t SERIAL_BAUD       = 115200;
 constexpr bool     SERIAL_CSV        = true;  // true: CSV for Telemetry Viewer, false: readable report
 constexpr uint32_t CSV_INTERVAL_MS   = 100;   // 10 Hz, matches MPU_SAMPLE_MS
 // UDP telemetry: same CSV row as serial, sent to Telemetry Viewer's UDP connection.
-// Set UDP_HOST to the PC's LAN IP and match the port in Telemetry Viewer.
+// List every receiver in UDP_HOSTS (LAN PC, public IP/relay, ...) and match the port in Telemetry Viewer.
 constexpr bool     UDP_ENABLED       = true;
-#include "secrets.h"  // WIFI_SSID, WIFI_PASS, UDP_HOST; copy secrets.h.example to secrets.h
+#include "secrets.h"  // WIFI_SSID, WIFI_PASS, UDP_HOSTS; copy secrets.h.example to secrets.h
 constexpr uint16_t UDP_PORT          = 8080;
 constexpr uint8_t  OLED_I2C_ADDRESS   = 0x3C; // Try 0x3D if your OLED uses it
 constexpr uint16_t OLED_WIDTH        = 128; // CHANGE BASED ON REQUIREDMENTS
@@ -480,9 +480,11 @@ void printCSV(uint32_t now) {
 
   // Not connected yet (or dropped): skip the packet; WiFi reconnects on its own.
   if (UDP_ENABLED && WiFi.status() == WL_CONNECTED) {
-    udp.beginPacket(UDP_HOST, UDP_PORT);
-    udp.write((const uint8_t *)line, len);
-    udp.endPacket();
+    for (const IPAddress &host : UDP_HOSTS) {   // same row to every receiver
+      udp.beginPacket(host, UDP_PORT);
+      udp.write((const uint8_t *)line, len);
+      udp.endPacket();
+    }
   }
 }
 
