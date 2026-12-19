@@ -8,11 +8,12 @@
 #include <DallasTemperature.h>
 #include "PCBCUPID_QMC6309.h"
 #include <lvgl.h>
-// EEZ Studio UI: drop the generated files (screens.h/.c, styles, images, fonts, ...)
-// into this folder. Without them v5 still builds and shows a placeholder screen.
-#if __has_include("screens.h")
+// EEZ Studio UI (Flow): OctaviaUI.eez-project exports to src/ui/, which Arduino
+// compiles with the sketch. Without it v5 still builds and shows a placeholder screen.
+#if __has_include("src/ui/ui.h")
 #define HAVE_EEZ_UI 1
-#include "screens.h"
+#include "src/ui/ui.h"
+#include "src/ui/vars.h"
 #else
 #define HAVE_EEZ_UI 0
 #endif
@@ -63,6 +64,10 @@ constexpr float QMC6309_FILTER_ALPHA    = 0.2f;   // 20% weight on each new samp
 // Alarm thresholds - calibrate these on the actual machine
 constexpr float TEMP_WARNING_C              = 60.0f;
 constexpr float MPU_ACCEL_DEVIATION_MPS2    = 3.0f;
+// ponytail: fan on/off from vibration alone; replace with the Edge Impulse speed
+// classifier (off/speed1-3) once it runs on the board. Calibrate on the real fan.
+constexpr float FAN_ON_DEVIATION_MPS2       = 0.3f;
+constexpr uint32_t UI_UPDATE_MS             = 500;   // push sensor values to the EEZ UI
 
 // Alarm enable/disable controls
 constexpr bool ENABLE_TEMP_ALARM       = true;
@@ -445,8 +450,7 @@ void lvglInit() {
   lv_display_set_buffers(disp, draw_buf, NULL, sizeof(draw_buf), LV_DISPLAY_RENDER_MODE_FULL);
 
 #if HAVE_EEZ_UI
-  create_screens();
-  lv_screen_load(*(lv_obj_t **)&objects);  // first screen in the EEZ project
+  ui_init();                              // EEZ Flow: creates and loads the first screen
 #else
   lv_obj_t *scr = lv_screen_active();
   lv_obj_set_style_bg_color(scr, lv_color_black(), 0);
@@ -457,10 +461,37 @@ void lvglInit() {
 #endif
 }
 
+#if HAVE_EEZ_UI
+// EEZ Flow global variables (OctaviaUI.eez-project). Strings are lowercase.
+void updateUIVars(uint32_t now) {
+  static uint32_t lastUIMs = 0;
+  if (now - lastUIMs < UI_UPDATE_MS) return;
+  lastUIMs = now;
+
+  const bool fanOn = mpuOK && accelerationDeviation >= FAN_ON_DEVIATION_MPS2;
+  const bool hwOK = mpuOK && qmc6309OK && ds18b20OK;
+  // ±32 G range = 1000 LSB/G = 10 LSB/uT (the library's convertToMicroTesla
+  // assumes another range). X/Y hard-iron corrected; Z has no measured offset.
+  float magUT = 0;
+  if (headingValid) {
+    const float mx = (magX - QMC6309_X_OFFSET) / 10.0f;
+    const float my = (magY - QMC6309_Y_OFFSET) / 10.0f;
+    const float mz = magZ / 10.0f;
+    magUT = sqrtf(mx * mx + my * my + mz * mz);
+  }
+  using namespace eez;
+  flow::setGlobalVariable(FLOW_GLOBAL_VARIABLE_FAN_STATE, StringValue(fanOn ? "on" : "off"));
+  flow::setGlobalVariable(FLOW_GLOBAL_VARIABLE_HW_STATE, StringValue(hwOK ? "ok" : "err"));
+  flow::setGlobalVariable(FLOW_GLOBAL_VARIABLE_TEMP_VAL, FloatValue(temperatureValid ? temperatureC : 0.0f));
+  flow::setGlobalVariable(FLOW_GLOBAL_VARIABLE_MAG_MAGNETOMETER, FloatValue(magUT));
+}
+#endif
+
 void serviceLVGL() {
   if (!oledOK) return;
 #if HAVE_EEZ_UI
-  tick_screen(0);                         // refresh EEZ bindings on the first screen
+  updateUIVars(millis());
+  ui_tick();                              // EEZ Flow + widget bindings
 #endif
   lv_timer_handler();                     // let the GUI do its work
 }

@@ -29,7 +29,8 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 | Path | Contents |
 |------|----------|
 | `firmware/HH_Predictive_Maintenance_v5/HH_Predictive_Maintenance_v5.ino` | Firmware (Arduino, ESP32-C6) |
-| `firmware/HH_Predictive_Maintenance_v5/screens.h` + EEZ files | OLED UI exported from EEZ Studio (not in the repo yet; optional) |
+| `firmware/HH_Predictive_Maintenance_v5/OctaviaUI.eez-project` | OLED UI design (EEZ Studio, LVGL 9, Flow) |
+| `firmware/HH_Predictive_Maintenance_v5/src/ui/` | Code generated from the EEZ project (compiled with the sketch) |
 | `firmware/HH_Predictive_Maintenance_v5/secrets.h.example` | WiFi / UDP target template (copy to `secrets.h`) |
 | `firmware/HH_Predictive_Maintenance_v5/hh_telemetry_viewer_*_layout.txt` | Telemetry Viewer dashboards (serial and UDP) |
 | `PCB/Octavia/Octavia/Octavia.kicad_pro` | KiCad schematic and PCB |
@@ -63,10 +64,19 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 
 **Display.** The SSD1306 is driven by [LVGL 9](https://lvgl.io/).
 - **Rendering:** LVGL draws in 1-bit colour (`LV_COLOR_FORMAT_I1`). The flush callback converts each frame to the SSD1306's column layout with `lv_draw_i1_convert_to_vtiled` and sends it over I2C.
-- **UI:** it comes from [EEZ Studio](https://www.envox.eu/studio/). Export the project (LVGL 9, 128 × 64) and copy every generated file into the sketch folder.
-  - At boot the firmware calls `create_screens()` and loads the first screen.
-  - Each pass through `loop()` it calls `tick_screen(0)` and `lv_timer_handler()`.
-  - Without `screens.h` the sketch still builds and shows a placeholder.
+- **UI:** it comes from [EEZ Studio](https://www.envox.eu/studio/).
+  - **Source:** `OctaviaUI.eez-project` is a 128 × 64 Flow project. It builds into `src/ui/`, which Arduino compiles with the sketch, so re-exporting from EEZ is all it takes.
+  - **Startup and refresh:** the firmware calls `ui_init()` at boot. Each pass through `loop()` it calls `ui_tick()` and `lv_timer_handler()`.
+  - **Values:** every 500 ms the firmware writes four Flow global variables:
+
+    | Variable | Value |
+    |---|---|
+    | `fan_state` | `"on"` / `"off"`, from vibration (`FAN_ON_DEVIATION_MPS2`) |
+    | `hw_state` | `"ok"` if the MPU6050, QMC6309 and DS18B20 all respond, else `"err"` |
+    | `temp_val` | DS18B20 temperature in °C |
+    | `mag_magnetometer` | Magnetic field magnitude in µT (hard-iron corrected) |
+
+  - **Placeholder:** without `src/ui/`, the sketch still builds and shows a placeholder.
 
 **Telemetry.** The sketch sends a CSV row at 10 Hz. Columns are `ax, ay, az, gx, gy, gz, heading, tempC, magX, magY, magZ, validMask`. Rows go out over USB serial (115200 baud) and, with `UDP_ENABLED = true`, over WiFi UDP to port 8080 on the PC set in `secrets.h`. In [Telemetry Viewer](https://github.com/farrellf/TelemetryViewer), load the matching layout file.
 
@@ -82,7 +92,7 @@ Octavia is a low-cost retrofit for that gap. It mounts on an existing machine wi
 
 1. Install the libraries: Adafruit Unified Sensor, OneWire, DallasTemperature, LVGL 9 (with `lv_conf.h`, `LV_DRAW_SW_SUPPORT_I1 1`), PCBCUPID_QMC6309.
 2. Copy `secrets.h.example` to `secrets.h` and fill in your SSID, password and PC IP. To use serial only, set `UDP_ENABLED = false`.
-3. Optional: copy your EEZ Studio export (`screens.h`, `screens.c` and the rest) into the sketch folder.
+3. To change the OLED UI, edit `OctaviaUI.eez-project` in EEZ Studio and build it. The output goes to `src/ui/`.
 4. Select the ESP32-C6 board, set **Partition Scheme → No OTA (2MB APP/2MB SPIFFS)**, and flash `HH_Predictive_Maintenance_v5.ino`. LVGL makes the sketch too big for the default 1.2 MB app partition.
 
 ## Training process
